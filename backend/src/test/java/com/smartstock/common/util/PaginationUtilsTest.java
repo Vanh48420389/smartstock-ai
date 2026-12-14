@@ -61,4 +61,22 @@ class PaginationUtilsTest {
 
         assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "sku"));
     }
+
+    @Test
+    void buildPageable_acceptsWhitelistedSortWithDescDirection() {
+        Pageable pageable = PaginationUtils.buildPageable(0, 25, "name,desc", ALLOWED_FIELDS, DEFAULT_SORT);
+
+        assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "name"));
+    }
+
+    @Test
+    void buildPageable_fallsBackToDefaultSortWhenSortIsCommaOnly() {
+        Pageable singleComma = PaginationUtils.buildPageable(0, 20, ",", ALLOWED_FIELDS, DEFAULT_SORT);
+        Pageable multiComma = PaginationUtils.buildPageable(0, 20, ",,,", ALLOWED_FIELDS, DEFAULT_SORT);
+        Pageable leadingComma = PaginationUtils.buildPageable(0, 20, ",desc", ALLOWED_FIELDS, DEFAULT_SORT);
+
+        assertThat(singleComma.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
+        assertThat(multiComma.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
+        assertThat(leadingComma.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
 }

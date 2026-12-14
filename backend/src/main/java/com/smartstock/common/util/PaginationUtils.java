@@ -52,7 +52,10 @@ public final class PaginationUtils {
         if (sortExpr == null || sortExpr.isBlank()) {
             return null;
         }
-        String[] parts = sortExpr.split(",");
+        String[] parts = sortExpr.split(",", -1);
+        if (parts.length == 0) {
+            return null;
+        }
         String field = parts[0].trim();
         if (field.isEmpty()) {
             return null;
