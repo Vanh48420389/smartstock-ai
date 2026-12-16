@@ -2,6 +2,13 @@ import { Button, Card, Empty, Result, Tag } from 'antd';
 import { createBrowserRouter, Navigate, useNavigate } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { UserManagementPage } from '@/features/auth/UserManagementPage';
+import { IssueCreatePage } from '@/features/issues/IssueCreatePage';
+import { IssueListPage } from '@/features/issues/IssueListPage';
+import { StockMovementLedgerPage } from '@/features/movements/StockMovementLedgerPage';
+import { ProductListPage } from '@/features/products/ProductListPage';
+import { ReceiptCreatePage } from '@/features/receipts/ReceiptCreatePage';
+import { ReceiptListPage } from '@/features/receipts/ReceiptListPage';
+import { SupplierListPage } from '@/features/suppliers/SupplierListPage';
 import { MainLayout } from '@/shared/components/MainLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { ProtectedRoute } from '@/shared/components/ProtectedRoute';
@@ -91,58 +98,31 @@ export const router = createBrowserRouter([
       },
       {
         path: 'products',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-03"
-            title="Quản lý Sản phẩm"
-            sprint="Sprint 1 • Task 6"
-            description="Tra cứu SKU, tìm kiếm mờ tiếng Việt, lọc sản phẩm sắp hết và quản lý danh mục hàng hóa."
-          />
-        ),
+        element: <ProductListPage />,
       },
       {
         path: 'suppliers',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-04"
-            title="Quản lý Nhà cung cấp"
-            sprint="Sprint 1 • Task 6"
-            description="Quản lý thông tin liên hệ, mã số thuế nhà cung cấp phục vụ nhập kho và đối khớp AI."
-          />
-        ),
+        element: <SupplierListPage />,
       },
       {
         path: 'receipts',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-05"
-            title="Phiếu Nhập kho"
-            sprint="Sprint 1 • Task 6"
-            description="Tạo phiếu nhập thủ công, xác nhận tăng tồn kho và theo dõi chứng từ từ AI Scan."
-          />
-        ),
+        element: <ReceiptListPage />,
+      },
+      {
+        path: 'receipts/new',
+        element: <ReceiptCreatePage />,
       },
       {
         path: 'issues',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-06"
-            title="Phiếu Xuất kho / Bán hàng"
-            sprint="Sprint 1 • Task 6"
-            description="Lập phiếu xuất bán hàng với kiểm tra tồn khả dụng và cơ chế khóa chống âm kho."
-          />
-        ),
+        element: <IssueListPage />,
+      },
+      {
+        path: 'issues/new',
+        element: <IssueCreatePage />,
       },
       {
         path: 'movements',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-09"
-            title="Sổ cái Biến động Tồn kho"
-            sprint="Sprint 1 • Task 6"
-            description="Theo dõi lịch sử nhập, xuất, hoàn phiếu bất biến và điều chỉnh kiểm kê dành cho ADMIN."
-          />
-        ),
+        element: <StockMovementLedgerPage />,
       },
       {
         path: 'ai/scan',
