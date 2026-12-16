@@ -24,7 +24,6 @@ import {
 } from '@/shared/components/DocumentStatusTag';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { extractErrorMessage, formatDateTime, formatNumber, formatVnd } from '@/shared/utils/format';
-import { matchesVietnameseSearch } from '@/shared/utils/inventoryMath';
 import { resolveTableQueryParams } from '@/shared/utils/table';
 
 const DEFAULT_SORT = 'createdAt,desc';
@@ -86,22 +85,26 @@ export function StockMovementLedgerPage() {
     staleTime: 60_000,
   });
 
-  const productOptions = useMemo(() => {
+  const productById = useMemo(() => {
     const map = new Map<number, ProductResponse>();
+    for (const prod of Object.values(selectedProductCache)) {
+      map.set(prod.id, prod);
+    }
     for (const prod of productsQuery.data?.items ?? []) {
       map.set(prod.id, prod);
     }
-    for (const prod of Object.values(selectedProductCache)) {
-      if (!map.has(prod.id)) {
-        map.set(prod.id, prod);
-      }
-    }
-    return Array.from(map.values()).map((prod) => ({
+    return map;
+  }, [productsQuery.data?.items, selectedProductCache]);
+
+  const productOptions = useMemo(() => {
+    const sourceItems = productKeyword
+      ? (productsQuery.data?.items ?? [])
+      : Array.from(productById.values());
+    return sourceItems.map((prod) => ({
       value: prod.id,
       label: `${prod.sku} — ${prod.name}`,
-      product: prod,
     }));
-  }, [productsQuery.data?.items, selectedProductCache]);
+  }, [productKeyword, productsQuery.data?.items, productById]);
 
   const handleResetFilters = () => {
     setProductId(undefined);
@@ -297,27 +300,55 @@ export function StockMovementLedgerPage() {
           <Select<number>
             allowClear
             showSearch
-            placeholder="Lọc theo sản phẩm (SKU / tên)..."
+            placeholder="Lọc theo sản phẩm (SKU, barcode, tên)..."
             value={productId}
             loading={productsQuery.isFetching}
             onSearch={setProductSearchInput}
-            filterOption={(input, option) =>
-              matchesVietnameseSearch(input, String(option?.label ?? ''))
-            }
+            filterOption={false}
+            onOpenChange={(open) => {
+              if (!open) {
+                setProductSearchInput('');
+                setProductKeyword('');
+              }
+            }}
+            labelRender={(item) => {
+              const prod = productById.get(Number(item.value));
+              return prod ? `${prod.sku} — ${prod.name}` : item.label;
+            }}
             onChange={(val) => {
               if (val !== undefined) {
-                const picked = productOptions.find((opt) => opt.value === val)?.product;
+                const picked = productById.get(val);
                 if (picked) {
                   setSelectedProductCache((prev) => ({ ...prev, [picked.id]: picked }));
                 }
               }
+              setProductSearchInput('');
+              setProductKeyword('');
               setProductId(val);
               setPage(0);
             }}
-            options={productOptions.map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-            }))}
+            options={productOptions}
+            optionRender={(option) => {
+              const prod = productById.get(Number(option.value));
+              if (!prod) {
+                return option.label;
+              }
+              return (
+                <div className="py-0.5">
+                  <div>
+                    <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
+                      {prod.sku}
+                    </span>
+                    <span className="text-slate-900">{prod.name}</span>
+                  </div>
+                  {prod.barcode ? (
+                    <div className="font-mono-code text-[11px] text-slate-400">
+                      Barcode: {prod.barcode}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }}
           />
 
           <Select<MovementType>

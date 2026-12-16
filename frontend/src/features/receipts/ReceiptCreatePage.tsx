@@ -44,7 +44,6 @@ import { extractErrorMessage, formatNumber, formatVnd } from '@/shared/utils/for
 import {
   computeDocumentTotal,
   computeLineTotal,
-  matchesVietnameseSearch,
 } from '@/shared/utils/inventoryMath';
 
 interface ReceiptLineDraft {
@@ -139,22 +138,26 @@ export function ReceiptCreatePage() {
     staleTime: 30_000,
   });
 
-  const supplierOptions = useMemo(() => {
-    const byId = new Map<number, SupplierResponse>();
-    for (const sup of suppliersQuery.data?.items ?? []) {
-      byId.set(sup.id, sup);
-    }
+  const supplierById = useMemo(() => {
+    const map = new Map<number, SupplierResponse>();
     for (const sup of Object.values(selectedSuppliersMap)) {
-      if (!byId.has(sup.id)) {
-        byId.set(sup.id, sup);
-      }
+      map.set(sup.id, sup);
     }
-    return Array.from(byId.values()).map((sup) => ({
+    for (const sup of suppliersQuery.data?.items ?? []) {
+      map.set(sup.id, sup);
+    }
+    return map;
+  }, [suppliersQuery.data?.items, selectedSuppliersMap]);
+
+  const supplierOptions = useMemo(() => {
+    const sourceItems = supplierKeyword
+      ? (suppliersQuery.data?.items ?? [])
+      : Array.from(supplierById.values());
+    return sourceItems.map((sup) => ({
       value: sup.id,
       label: `${sup.code} — ${sup.name}`,
-      supplier: sup,
     }));
-  }, [suppliersQuery.data?.items, selectedSuppliersMap]);
+  }, [supplierKeyword, suppliersQuery.data?.items, supplierById]);
 
   const productById = useMemo(() => {
     const map = new Map<number, ProductResponse>();
@@ -167,15 +170,15 @@ export function ReceiptCreatePage() {
     return map;
   }, [productsQuery.data?.items, selectedProductsMap]);
 
-  const productOptions = useMemo(
-    () =>
-      Array.from(productById.values()).map((prod) => ({
-        value: prod.id,
-        label: `${prod.sku} — ${prod.name}`,
-        product: prod,
-      })),
-    [productById]
-  );
+  const productOptions = useMemo(() => {
+    const sourceItems = productKeyword
+      ? (productsQuery.data?.items ?? [])
+      : Array.from(productById.values());
+    return sourceItems.map((prod) => ({
+      value: prod.id,
+      label: `${prod.sku} — ${prod.name}`,
+    }));
+  }, [productKeyword, productsQuery.data?.items, productById]);
 
   const createMutation = useMutation({
     mutationFn: (payload: ReceiptCreatePayload) => receiptApi.createReceipt(payload),
@@ -200,6 +203,8 @@ export function ReceiptCreatePage() {
       setSelectedProductsMap((prev) => ({ ...prev, [picked.id]: picked }));
     }
     setLineValidationError(null);
+    setProductSearchInput('');
+    setProductKeyword('');
     setLines((prev) =>
       prev.map((line) => {
         if (line.rowKey !== rowKey) {
@@ -347,14 +352,19 @@ export function ReceiptCreatePage() {
               className="w-full"
               loading={productsQuery.isFetching}
               onSearch={setProductSearchInput}
-              filterOption={(input, option) =>
-                matchesVietnameseSearch(input, String(option?.label ?? ''))
-              }
+              filterOption={false}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setProductSearchInput('');
+                  setProductKeyword('');
+                }
+              }}
+              labelRender={(item) => {
+                const prod = productById.get(Number(item.value));
+                return prod ? `${prod.sku} — ${prod.name}` : item.label;
+              }}
               onChange={(val) => handleSelectProduct(line.rowKey, val)}
-              options={productOptions.map((opt) => ({
-                value: opt.value,
-                label: opt.label,
-              }))}
+              options={productOptions}
               optionRender={(option) => {
                 const prod = productById.get(Number(option.value));
                 if (!prod) {
@@ -363,10 +373,17 @@ export function ReceiptCreatePage() {
                 return (
                   <div className="flex items-center justify-between gap-3 py-0.5">
                     <div className="min-w-0">
-                      <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
-                        {prod.sku}
-                      </span>
-                      <span className="text-slate-900">{prod.name}</span>
+                      <div>
+                        <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
+                          {prod.sku}
+                        </span>
+                        <span className="text-slate-900">{prod.name}</span>
+                      </div>
+                      {prod.barcode ? (
+                        <div className="font-mono-code text-[11px] text-slate-400">
+                          Barcode: {prod.barcode}
+                        </div>
+                      ) : null}
                     </div>
                     <span className="tabular-nums shrink-0 text-xs text-slate-500">
                       Tồn: {formatNumber(prod.currentStock)} {prod.unit}
@@ -383,6 +400,7 @@ export function ReceiptCreatePage() {
                       type="link"
                       size="small"
                       icon={<PlusOutlined />}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleOpenQuickCreate(line.rowKey)}
                       className="!px-0"
                     >
@@ -574,22 +592,52 @@ export function ReceiptCreatePage() {
               >
                 <Select<number>
                   showSearch
-                  placeholder="Chọn nhà cung cấp..."
+                  placeholder="Tìm theo mã, tên, SĐT hoặc MST NCC..."
                   loading={suppliersQuery.isFetching}
                   onSearch={setSupplierSearchInput}
-                  filterOption={(input, option) =>
-                    matchesVietnameseSearch(input, String(option?.label ?? ''))
-                  }
+                  filterOption={false}
+                  onOpenChange={(open) => {
+                    if (!open) {
+                      setSupplierSearchInput('');
+                      setSupplierKeyword('');
+                    }
+                  }}
+                  labelRender={(item) => {
+                    const sup = supplierById.get(Number(item.value));
+                    return sup ? `${sup.code} — ${sup.name}` : item.label;
+                  }}
                   onChange={(val) => {
-                    const matched = supplierOptions.find((opt) => opt.value === val)?.supplier;
+                    const matched = val !== undefined ? supplierById.get(val) : undefined;
                     if (matched) {
                       setSelectedSuppliersMap((prev) => ({ ...prev, [matched.id]: matched }));
                     }
+                    setSupplierSearchInput('');
+                    setSupplierKeyword('');
                   }}
-                  options={supplierOptions.map((opt) => ({
-                    value: opt.value,
-                    label: opt.label,
-                  }))}
+                  options={supplierOptions}
+                  optionRender={(option) => {
+                    const sup = supplierById.get(Number(option.value));
+                    if (!sup) {
+                      return option.label;
+                    }
+                    return (
+                      <div className="py-0.5">
+                        <div>
+                          <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
+                            {sup.code}
+                          </span>
+                          <span className="text-slate-900">{sup.name}</span>
+                        </div>
+                        {sup.phone || sup.taxCode ? (
+                          <div className="text-[11px] text-slate-500">
+                            {sup.phone ? `SĐT: ${sup.phone}` : ''}
+                            {sup.phone && sup.taxCode ? ' • ' : ''}
+                            {sup.taxCode ? `MST: ${sup.taxCode}` : ''}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  }}
                 />
               </Form.Item>
             </Col>
@@ -653,7 +701,7 @@ export function ReceiptCreatePage() {
           extra={
             <Space>
               <Button icon={<PlusOutlined />} onClick={() => handleOpenQuickCreate(null)}>
-                + Tạo nhanh SP
+                Tạo nhanh SP
               </Button>
               <Button
                 type="dashed"

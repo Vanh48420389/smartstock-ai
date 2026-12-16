@@ -119,6 +119,11 @@ public class ProductService {
 
         Product product = findProductOrThrow(id);
 
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        if (!isAdmin) {
+            enforceStaffUpdateRestrictions(product, request);
+        }
+
         if (request.version() != null && !request.version().equals(product.getVersion())) {
             throw new BusinessException(
                     ErrorCode.INVALID_STATE_TRANSITION,
@@ -126,10 +131,7 @@ public class ProductService {
             );
         }
 
-        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
-        if (!isAdmin) {
-            enforceStaffUpdateRestrictions(product, request);
-        } else {
+        if (isAdmin) {
             applyAdminRestrictedUpdates(product, id, request);
         }
 

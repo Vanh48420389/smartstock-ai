@@ -251,6 +251,20 @@ class CatalogIntegrationTest {
         assertThat(staffChangeThreshold.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(staffChangeThreshold.getBody().get("code")).isEqualTo("FORBIDDEN");
 
+        ResponseEntity<Map<String, Object>> staffChangeSkuWithStaleVersion = exchangeJson(
+                "/api/v1/products/" + productId,
+                HttpMethod.PUT,
+                Map.of(
+                        "sku", "RBAC-HACKED-" + suffix.toUpperCase(),
+                        "name", "Sản phẩm RBAC",
+                        "unit", "chai",
+                        "version", 999
+                ),
+                staffToken
+        );
+        assertThat(staffChangeSkuWithStaleVersion.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(staffChangeSkuWithStaleVersion.getBody().get("code")).isEqualTo("FORBIDDEN");
+
         ResponseEntity<Map<String, Object>> staffUpdateBasicNullPrices = exchangeJson(
                 "/api/v1/products/" + productId,
                 HttpMethod.PUT,

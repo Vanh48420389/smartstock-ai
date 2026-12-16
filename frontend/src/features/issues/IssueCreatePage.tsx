@@ -42,7 +42,6 @@ import { extractErrorMessage, formatNumber, formatVnd } from '@/shared/utils/for
 import {
   computeDocumentTotal,
   computeLineTotal,
-  matchesVietnameseSearch,
 } from '@/shared/utils/inventoryMath';
 
 interface IssueLineDraft {
@@ -124,14 +123,15 @@ export function IssueCreatePage() {
     return map;
   }, [productsQuery.data?.items, selectedProductsMap]);
 
-  const productOptions = useMemo(
-    () =>
-      Array.from(productById.values()).map((prod) => ({
-        value: prod.id,
-        label: `${prod.sku} — ${prod.name}`,
-      })),
-    [productById]
-  );
+  const productOptions = useMemo(() => {
+    const sourceItems = productKeyword
+      ? (productsQuery.data?.items ?? [])
+      : Array.from(productById.values());
+    return sourceItems.map((prod) => ({
+      value: prod.id,
+      label: `${prod.sku} — ${prod.name}`,
+    }));
+  }, [productKeyword, productsQuery.data?.items, productById]);
 
   // Aggregate requested quantity per SKU across duplicate rows to match backend validation
   const requestedQtyByProduct = useMemo(() => {
@@ -203,6 +203,8 @@ export function IssueCreatePage() {
     }
     setLineValidationError(null);
     setShortfallBreakdown(null);
+    setProductSearchInput('');
+    setProductKeyword('');
     setLines((prev) =>
       prev.map((line) => {
         if (line.rowKey !== rowKey) {
@@ -308,9 +310,17 @@ export function IssueCreatePage() {
               className="w-full"
               loading={productsQuery.isFetching}
               onSearch={setProductSearchInput}
-              filterOption={(input, option) =>
-                matchesVietnameseSearch(input, String(option?.label ?? ''))
-              }
+              filterOption={false}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setProductSearchInput('');
+                  setProductKeyword('');
+                }
+              }}
+              labelRender={(item) => {
+                const prod = productById.get(Number(item.value));
+                return prod ? `${prod.sku} — ${prod.name}` : item.label;
+              }}
               onChange={(val) => handleSelectProduct(line.rowKey, val)}
               options={productOptions}
               optionRender={(option) => {
@@ -323,10 +333,17 @@ export function IssueCreatePage() {
                 return (
                   <div className="flex items-center justify-between gap-2 py-0.5">
                     <div className="min-w-0">
-                      <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
-                        {prod.sku}
-                      </span>
-                      <span className="text-slate-900">{prod.name}</span>
+                      <div>
+                        <span className="font-mono-code mr-1.5 text-xs font-semibold text-brand-navy">
+                          {prod.sku}
+                        </span>
+                        <span className="text-slate-900">{prod.name}</span>
+                      </div>
+                      {prod.barcode ? (
+                        <div className="font-mono-code text-[11px] text-slate-400">
+                          Barcode: {prod.barcode}
+                        </div>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="tabular-nums text-xs text-slate-500">
@@ -568,7 +585,7 @@ export function IssueCreatePage() {
           type="warning"
           showIcon
           className="mb-4"
-          message={`Cảnh báo: Có ${clientOverStockCount} mặt hàng có tổng số lượng yêu cầu vượt tồn kho hiện thị`}
+          message={`Cảnh báo: Có ${clientOverStockCount} mặt hàng có tổng số lượng yêu cầu vượt tồn kho hiện tại`}
           description="Hệ thống áp dụng khóa chống âm kho 3 lớp ở máy chủ — giao dịch sẽ bị từ chối với mã lỗi 409 INSUFFICIENT_STOCK nếu tồn kho thực tế không đủ."
         />
       ) : null}

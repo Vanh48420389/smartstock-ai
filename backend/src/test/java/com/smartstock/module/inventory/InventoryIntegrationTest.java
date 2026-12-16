@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,11 @@ class InventoryIntegrationTest {
     @Test
     void receipt_createDraftThenConfirm_increasesStockAndWritesLedger() {
         String staffToken = loginAccessToken("staff", "Staff@123");
+        Long staffUserId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE username = 'staff'",
+                Long.class
+        );
+        assertThat(staffUserId).isNotNull();
         String suffix = shortId();
         long supplierId = createSupplier(staffToken, "NCC-RCV-" + suffix, "NCC Nhập Kho " + suffix);
         long productId = createProduct(staffToken, "RCV-SKU-" + suffix, "Nước Khoáng " + suffix, 3500, 5000);
@@ -124,6 +130,8 @@ class InventoryIntegrationTest {
         assertThat((String) draftData.get("receiptCode")).matches("PN-\\d{8}-\\d{4,}");
         assertThat(draftData.get("status")).isEqualTo(DocumentStatus.DRAFT.name());
         assertThat(draftData.get("source")).isEqualTo(ReceiptSource.MANUAL.name());
+        assertThat(((Number) draftData.get("createdById")).longValue()).isEqualTo(staffUserId);
+        assertThat(draftData.get("createdBy")).isNotNull();
         assertThat(new BigDecimal(String.valueOf(draftData.get("totalAmount"))))
                 .isEqualByComparingTo("43806.60");
         assertThat(asListOfMaps(draftData.get("items"))).hasSize(1);
@@ -182,6 +190,11 @@ class InventoryIntegrationTest {
     void receipt_cancelConfirmedByStaff_returns403_andByAdminReversesStock() {
         String adminToken = loginAccessToken("admin", "Admin@123");
         String staffToken = loginAccessToken("staff", "Staff@123");
+        Long staffUserId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE username = 'staff'",
+                Long.class
+        );
+        assertThat(staffUserId).isNotNull();
         String suffix = shortId();
         long supplierId = createSupplier(adminToken, "NCC-CAN-" + suffix, "NCC Hủy Phiếu " + suffix);
         long productId = createProduct(adminToken, "CAN-SKU-" + suffix, "Sản Phẩm Hủy " + suffix, 2000, 3000);
@@ -275,7 +288,9 @@ class InventoryIntegrationTest {
                 staffToken
         );
         assertThat(staffDraftResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        long draftId = ((Number) asMap(staffDraftResp.getBody().get("data")).get("id")).longValue();
+        Map<String, Object> staffDraftData = asMap(staffDraftResp.getBody().get("data"));
+        assertThat(((Number) staffDraftData.get("createdById")).longValue()).isEqualTo(staffUserId);
+        long draftId = ((Number) staffDraftData.get("id")).longValue();
         createdReceiptIds.add(draftId);
 
         ResponseEntity<Map<String, Object>> otherStaffCancelDraft = exchangeJson(
@@ -306,14 +321,18 @@ class InventoryIntegrationTest {
         assertThat(listReceipts.getStatusCode()).isEqualTo(HttpStatus.OK);
         Map<String, Object> pageData = asMap(listReceipts.getBody().get("data"));
         assertThat(((Number) pageData.get("size")).intValue()).isEqualTo(100);
-        assertThat(asListOfMaps(pageData.get("items"))).hasSize(2);
+        List<Map<String, Object>> listedReceiptItems = asListOfMaps(pageData.get("items"));
+        assertThat(listedReceiptItems).hasSize(2);
+        assertThat(listedReceiptItems).allSatisfy(item -> assertThat(item.get("createdById")).isNotNull());
 
         ResponseEntity<Map<String, Object>> detailReceipt = getWithToken(
                 "/api/v1/stock-receipts/" + receiptId,
                 staffToken
         );
         assertThat(detailReceipt.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(asListOfMaps(asMap(detailReceipt.getBody().get("data")).get("items"))).hasSize(1);
+        Map<String, Object> detailReceiptData = asMap(detailReceipt.getBody().get("data"));
+        assertThat(detailReceiptData.get("createdById")).isNotNull();
+        assertThat(asListOfMaps(detailReceiptData.get("items"))).hasSize(1);
     }
 
     @Test
@@ -695,6 +714,40 @@ class InventoryIntegrationTest {
         );
         assertThat(emptyItemsIssue.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(emptyItemsIssue.getBody().get("code")).isEqualTo("VALIDATION_ERROR");
+    }
+
+    @Test
+    void receiptAndIssue_nullArrayElements_return400ValidationError() {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+
+        Map<String, Object> receiptPayload = new HashMap<>();
+        receiptPayload.put("supplierId", 1L);
+        receiptPayload.put("items", Collections.singletonList(null));
+
+        ResponseEntity<Map<String, Object>> receiptResp = exchangeJson(
+                "/api/v1/stock-receipts",
+                HttpMethod.POST,
+                receiptPayload,
+                staffToken
+        );
+        assertThat(receiptResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(receiptResp.getBody()).isNotNull();
+        assertThat(receiptResp.getBody().get("success")).isEqualTo(false);
+        assertThat(receiptResp.getBody().get("code")).isEqualTo("VALIDATION_ERROR");
+
+        Map<String, Object> issuePayload = new HashMap<>();
+        issuePayload.put("items", Collections.singletonList(null));
+
+        ResponseEntity<Map<String, Object>> issueResp = exchangeJson(
+                "/api/v1/stock-issues",
+                HttpMethod.POST,
+                issuePayload,
+                staffToken
+        );
+        assertThat(issueResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(issueResp.getBody()).isNotNull();
+        assertThat(issueResp.getBody().get("success")).isEqualTo(false);
+        assertThat(issueResp.getBody().get("code")).isEqualTo("VALIDATION_ERROR");
     }
 
     private long createSupplier(String token, String code, String name) {

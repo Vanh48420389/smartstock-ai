@@ -29,6 +29,7 @@ export interface ReceiptResponse {
   aiScanLogId: number | null;
   totalAmount: number;
   note: string | null;
+  createdById: number;
   createdBy: string | null;
   confirmedBy: string | null;
   confirmedAt: string | null;
@@ -80,12 +81,12 @@ export interface ListReceiptsParams {
 
 /**
  * Checks whether the current user can see the Cancel button for a stock receipt.
- * Note: ReceiptResponse exposes createdBy (fullName); backend strictly enforces creator userId ownership.
+ * Uses createdById to match the backend's creator userId ownership rule on DRAFT receipts.
  */
 export function canCancelReceipt(
-  receipt: Pick<ReceiptResponse, 'status' | 'createdBy'>,
+  receipt: Pick<ReceiptResponse, 'status' | 'createdById'>,
   isAdmin: boolean,
-  currentUserFullName?: string | null
+  currentUserId?: number | null
 ): boolean {
   if (receipt.status === 'CANCELLED') {
     return false;
@@ -93,7 +94,12 @@ export function canCancelReceipt(
   if (receipt.status === 'CONFIRMED') {
     return isAdmin;
   }
-  return isAdmin || (Boolean(currentUserFullName) && receipt.createdBy === currentUserFullName);
+  return (
+    isAdmin ||
+    (typeof currentUserId === 'number' &&
+      typeof receipt.createdById === 'number' &&
+      receipt.createdById === currentUserId)
+  );
 }
 
 export function invalidateReceiptRelatedQueries(queryClient: QueryClient, receiptId?: number): void {

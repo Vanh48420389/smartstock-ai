@@ -256,7 +256,7 @@ export function ReceiptListPage() {
       width: 135,
       fixed: 'right',
       render: (_value, record) => {
-        const allowCancel = canCancelReceipt(record, isAdmin, user?.fullName);
+        const allowCancel = canCancelReceipt(record, isAdmin, user?.id);
         return (
           <Space size={4}>
             <Tooltip title="Xem chi tiết phiếu">

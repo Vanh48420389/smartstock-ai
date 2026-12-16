@@ -193,7 +193,10 @@ function QuickCreateProductFormContent({
             <Form.Item
               name="importPrice"
               label="Giá nhập (VND)"
-              rules={[{ type: 'number', min: 0, message: 'Giá nhập >= 0' }]}
+              rules={[
+                { required: true, message: 'Vui lòng nhập giá nhập' },
+                { type: 'number', min: 0, message: 'Giá nhập >= 0' },
+              ]}
             >
               <InputNumber<number>
                 min={0}
@@ -207,7 +210,10 @@ function QuickCreateProductFormContent({
             <Form.Item
               name="sellPrice"
               label="Giá bán (VND)"
-              rules={[{ type: 'number', min: 0, message: 'Giá bán >= 0' }]}
+              rules={[
+                { required: true, message: 'Vui lòng nhập giá bán' },
+                { type: 'number', min: 0, message: 'Giá bán >= 0' },
+              ]}
             >
               <InputNumber<number>
                 min={0}
@@ -221,7 +227,10 @@ function QuickCreateProductFormContent({
             <Form.Item
               name="minStockThreshold"
               label="Ngưỡng tối thiểu"
-              rules={[{ type: 'number', min: 0, message: 'Ngưỡng >= 0' }]}
+              rules={[
+                { required: true, message: 'Vui lòng nhập ngưỡng tồn tối thiểu' },
+                { type: 'number', min: 0, message: 'Ngưỡng >= 0' },
+              ]}
             >
               <InputNumber<number> min={0} precision={0} className="w-full tabular-nums" />
             </Form.Item>

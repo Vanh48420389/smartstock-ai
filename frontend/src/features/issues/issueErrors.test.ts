@@ -121,24 +121,14 @@ describe('issueErrors (409 INSUFFICIENT_STOCK parser & formatter)', () => {
 });
 
 describe('canCancelReceipt RBAC visibility rules', () => {
-  it('allows ADMIN on DRAFT and CONFIRMED, only creator on DRAFT, and never on CANCELLED', () => {
-    expect(canCancelReceipt({ status: 'DRAFT', createdBy: 'Trần Thị Bình' }, true, 'Admin')).toBe(
-      true
-    );
-    expect(
-      canCancelReceipt({ status: 'DRAFT', createdBy: 'Trần Thị Bình' }, false, 'Trần Thị Bình')
-    ).toBe(true);
-    expect(
-      canCancelReceipt({ status: 'DRAFT', createdBy: 'Trần Thị Bình' }, false, 'Lê Văn C')
-    ).toBe(false);
-    expect(
-      canCancelReceipt({ status: 'CONFIRMED', createdBy: 'Trần Thị Bình' }, false, 'Trần Thị Bình')
-    ).toBe(false);
-    expect(
-      canCancelReceipt({ status: 'CONFIRMED', createdBy: 'Trần Thị Bình' }, true, 'Admin')
-    ).toBe(true);
-    expect(
-      canCancelReceipt({ status: 'CANCELLED', createdBy: 'Admin' }, true, 'Admin')
-    ).toBe(false);
+  it('allows ADMIN on DRAFT and CONFIRMED, only creator userId on DRAFT, and never on CANCELLED', () => {
+    expect(canCancelReceipt({ status: 'DRAFT', createdById: 2 }, true, 1)).toBe(true);
+    expect(canCancelReceipt({ status: 'DRAFT', createdById: 2 }, false, 2)).toBe(true);
+    // Different userId must be blocked even if another staff happens to share the same fullName
+    expect(canCancelReceipt({ status: 'DRAFT', createdById: 2 }, false, 3)).toBe(false);
+    expect(canCancelReceipt({ status: 'DRAFT', createdById: 2 }, false, null)).toBe(false);
+    expect(canCancelReceipt({ status: 'CONFIRMED', createdById: 2 }, false, 2)).toBe(false);
+    expect(canCancelReceipt({ status: 'CONFIRMED', createdById: 2 }, true, 1)).toBe(true);
+    expect(canCancelReceipt({ status: 'CANCELLED', createdById: 1 }, true, 1)).toBe(false);
   });
 });

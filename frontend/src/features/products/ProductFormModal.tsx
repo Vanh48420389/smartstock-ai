@@ -256,7 +256,10 @@ function ProductFormContent({
             <Form.Item
               name="importPrice"
               label="Giá nhập (VND)"
-              rules={[{ type: 'number', min: 0, message: 'Giá nhập >= 0' }]}
+              rules={[
+                { required: !lockRestrictedFields, message: 'Vui lòng nhập giá nhập' },
+                { type: 'number', min: 0, message: 'Giá nhập >= 0' },
+              ]}
             >
               <InputNumber<number>
                 min={0}
@@ -271,7 +274,10 @@ function ProductFormContent({
             <Form.Item
               name="sellPrice"
               label="Giá bán (VND)"
-              rules={[{ type: 'number', min: 0, message: 'Giá bán >= 0' }]}
+              rules={[
+                { required: !lockRestrictedFields, message: 'Vui lòng nhập giá bán' },
+                { type: 'number', min: 0, message: 'Giá bán >= 0' },
+              ]}
             >
               <InputNumber<number>
                 min={0}
@@ -286,7 +292,10 @@ function ProductFormContent({
             <Form.Item
               name="minStockThreshold"
               label="Ngưỡng tồn tối thiểu"
-              rules={[{ type: 'number', min: 0, message: 'Ngưỡng >= 0' }]}
+              rules={[
+                { required: !lockRestrictedFields, message: 'Vui lòng nhập ngưỡng tồn tối thiểu' },
+                { type: 'number', min: 0, message: 'Ngưỡng >= 0' },
+              ]}
             >
               <InputNumber<number>
                 min={0}

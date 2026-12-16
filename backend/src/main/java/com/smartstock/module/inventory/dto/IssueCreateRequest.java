@@ -3,6 +3,7 @@ package com.smartstock.module.inventory.dto;
 import com.smartstock.module.inventory.entity.IssueType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -25,7 +26,6 @@ public record IssueCreateRequest(
         String note,
 
         @NotEmpty(message = "Danh sách mặt hàng xuất không được để trống")
-        @Valid
-        List<IssueItemRequest> items
+        List<@NotNull(message = "Chi tiết mặt hàng không được để trống") @Valid IssueItemRequest> items
 ) {
 }

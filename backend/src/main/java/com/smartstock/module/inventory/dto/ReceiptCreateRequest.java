@@ -27,8 +27,7 @@ public record ReceiptCreateRequest(
         String note,
 
         @NotEmpty(message = "Danh sách mặt hàng nhập không được để trống")
-        @Valid
-        List<ReceiptItemRequest> items
+        List<@NotNull(message = "Chi tiết mặt hàng không được để trống") @Valid ReceiptItemRequest> items
 ) {
     public boolean shouldConfirmImmediately() {
         return Boolean.TRUE.equals(confirmImmediately);

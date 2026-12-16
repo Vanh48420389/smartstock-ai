@@ -179,7 +179,7 @@ export function ReceiptDetailDrawer({ receiptId, open, onClose }: ReceiptDetailD
   });
 
   const receipt = detailQuery.data;
-  const allowCancel = receipt ? canCancelReceipt(receipt, isAdmin, user?.fullName) : false;
+  const allowCancel = receipt ? canCancelReceipt(receipt, isAdmin, user?.id) : false;
 
   const itemColumns: NonNullable<TableProps<ReceiptItemResponse>['columns']> = [
     {
