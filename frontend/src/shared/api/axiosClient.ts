@@ -20,9 +20,6 @@ export const authNavigation = {
 export const axiosClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30_000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 let refreshPromise: Promise<string> | null = null;
@@ -181,6 +178,9 @@ axiosClient.interceptors.request.use(
     const token = useAuthStore.getState().accessToken;
     if (token && !isAuthBypassUrl(config.url)) {
       config.headers.set('Authorization', `Bearer ${token}`);
+    }
+    if (config.data instanceof FormData) {
+      config.headers.delete('Content-Type');
     }
     return config;
   },

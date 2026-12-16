@@ -266,4 +266,51 @@ describe('axiosClient interceptors', () => {
       ],
     });
   });
+
+  it('preserves FormData payloads without forcing application/json Content-Type', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'valid-access',
+      refreshToken: 'valid-refresh',
+      user: SAMPLE_ADMIN,
+    });
+
+    const captured: Array<{
+      url?: string;
+      isFormData: boolean;
+      contentType?: string;
+    }> = [];
+
+    axiosClient.defaults.adapter = async (config) => {
+      const headers = AxiosHeaders.from(config.headers);
+      captured.push({
+        url: config.url,
+        isFormData: config.data instanceof FormData,
+        contentType: headers.getContentType()?.toString(),
+      });
+      return makeResponse(config, 200, {
+        success: true,
+        code: 'SUCCESS',
+        message: 'OK',
+        data: null,
+        timestamp: '2026-12-16T05:00:00Z',
+      });
+    };
+
+    const formData = new FormData();
+    formData.append('file', new Blob(['fake-image'], { type: 'image/png' }), 'invoice.png');
+    formData.append('note', 'Hóa đơn sáng');
+
+    await axiosClient.post('/api/v1/ai/receipts/scan', formData);
+    await axiosClient.post('/api/v1/ai/receipts/scan', formData, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    await axiosClient.post('/api/v1/products', { sku: 'AQUA-500ML' });
+
+    expect(captured[0].isFormData).toBe(true);
+    expect(captured[0].contentType ?? '').not.toContain('application/json');
+    expect(captured[1].isFormData).toBe(true);
+    expect(captured[1].contentType ?? '').not.toContain('application/json');
+    expect(captured[2].isFormData).toBe(false);
+    expect(captured[2].contentType).toContain('application/json');
+  });
 });
