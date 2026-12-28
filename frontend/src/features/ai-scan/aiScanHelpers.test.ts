@@ -6,6 +6,7 @@ import {
   classifyScanError,
   computeScanGrandTotal,
   computeScanLineTotal,
+  countInvalidAiScanRows,
   formatConfidencePercent,
   formatLatency,
   getConfidenceBadgeColor,
@@ -62,6 +63,28 @@ describe('aiScanHelpers', () => {
         { productId: null, quantity: 2, unitPrice: 5000 },
       ])
     ).toBe(false);
+  });
+
+  it('counts invalid AI scan rows across missing product, invalid qty, and null/negative price', () => {
+    expect(
+      countInvalidAiScanRows([
+        { productId: 10, quantity: 5, unitPrice: 12000 },
+        { productId: 11, quantity: 1, unitPrice: 0 },
+      ])
+    ).toBe(0);
+
+    expect(
+      countInvalidAiScanRows([
+        { productId: 10, quantity: 5, unitPrice: 12000 }, // valid
+        { productId: null, quantity: 2, unitPrice: 5000 }, // unmatched product
+        { productId: 11, quantity: null, unitPrice: 5000 }, // cleared qty
+        { productId: 12, quantity: 0, unitPrice: 5000 }, // non-positive qty
+        { productId: 13, quantity: 2, unitPrice: null }, // cleared unitPrice
+        { productId: 14, quantity: 2, unitPrice: -100 }, // negative unitPrice
+      ])
+    ).toBe(5);
+
+    expect(countInvalidAiScanRows([{ productId: 10, quantity: 3 }])).toBe(0);
   });
 
   it('detects arithmetic mismatches > 1% and computes rounded VND totals', () => {

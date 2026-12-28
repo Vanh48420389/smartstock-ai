@@ -218,13 +218,30 @@ export function rowHasWarning(
   );
 }
 
+export interface AiScanRowValidationInput {
+  productId: number | null | undefined;
+  quantity: number | null | undefined;
+  unitPrice?: number | null | undefined;
+}
+
+export function isAiScanRowValid(row: AiScanRowValidationInput): boolean {
+  const validProduct =
+    typeof row.productId === 'number' && Number.isInteger(row.productId) && row.productId > 0;
+  const validQty =
+    typeof row.quantity === 'number' && Number.isInteger(row.quantity) && row.quantity > 0;
+  const validPrice =
+    row.unitPrice === undefined ||
+    (typeof row.unitPrice === 'number' && Number.isFinite(row.unitPrice) && row.unitPrice >= 0);
+  return validProduct && validQty && validPrice;
+}
+
+export function countInvalidAiScanRows(rows: ReadonlyArray<AiScanRowValidationInput>): number {
+  return rows.filter((row) => !isAiScanRowValid(row)).length;
+}
+
 export function canConfirmAiScan(
   supplierId: number | null | undefined,
-  rows: ReadonlyArray<{
-    productId: number | null | undefined;
-    quantity: number | null | undefined;
-    unitPrice?: number | null | undefined;
-  }>
+  rows: ReadonlyArray<AiScanRowValidationInput>
 ): boolean {
   if (typeof supplierId !== 'number' || !Number.isInteger(supplierId) || supplierId <= 0) {
     return false;
@@ -232,16 +249,7 @@ export function canConfirmAiScan(
   if (rows.length === 0) {
     return false;
   }
-  return rows.every((row) => {
-    const validProduct =
-      typeof row.productId === 'number' && Number.isInteger(row.productId) && row.productId > 0;
-    const validQty =
-      typeof row.quantity === 'number' && Number.isInteger(row.quantity) && row.quantity > 0;
-    const validPrice =
-      row.unitPrice === undefined ||
-      (typeof row.unitPrice === 'number' && Number.isFinite(row.unitPrice) && row.unitPrice >= 0);
-    return validProduct && validQty && validPrice;
-  });
+  return rows.every(isAiScanRowValid);
 }
 
 export function buildEditableRowsFromPreview(

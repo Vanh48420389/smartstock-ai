@@ -50,6 +50,7 @@ import {
   canConfirmAiScan,
   computeScanGrandTotal,
   computeScanLineTotal,
+  countInvalidAiScanRows,
   formatConfidencePercent,
   formatLatency,
   getConfidenceBadgeColor,
@@ -366,7 +367,7 @@ function ReceiptScanDraftWorkspace({
     isGrandTotalMismatch(computedGrandTotal, extractedGrandTotal);
 
   const isConfirmReady = canConfirmAiScan(selectedSupplierId, rows);
-  const unmatchedCount = rows.filter((r) => !r.productId).length;
+  const invalidRowCount = countInvalidAiScanRows(rows);
   const warningRowCount = rows.filter((r) => rowHasWarning(r)).length;
   const supplierMatchMeta = getMatchStatusMeta(preview.supplierMatch.matchStatus);
 
@@ -681,6 +682,7 @@ function ReceiptScanDraftWorkspace({
           max={9999999999999.99}
           addonAfter="₫"
           value={row.unitPrice}
+          status={row.unitPrice === null || row.unitPrice < 0 ? 'error' : undefined}
           onChange={(val) => {
             setRows((prev) =>
               prev.map((item) => {
@@ -1089,7 +1091,9 @@ function ReceiptScanDraftWorkspace({
                         <WarningOutlined />
                         {!selectedSupplierId
                           ? 'Vui lòng chọn nhà cung cấp trước khi xác nhận.'
-                          : `Còn ${unmatchedCount} dòng chưa khớp sản phẩm hoặc có số lượng không hợp lệ.`}
+                          : rows.length === 0
+                            ? 'Vui lòng thêm ít nhất 1 dòng hàng trước khi xác nhận.'
+                            : `Còn ${invalidRowCount} dòng chưa khớp sản phẩm hoặc có số lượng/đơn giá không hợp lệ.`}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">

@@ -487,7 +487,28 @@ export function LowStockAlertPage() {
       ) : null}
 
       <Card className="border-slate-200 shadow-xs">
-        {!alertsQuery.isLoading && !hasBatch ? (
+        {alertsQuery.isError ? (
+          <Alert
+            role="alert"
+            type="error"
+            showIcon
+            message="Không thể tải danh sách cảnh báo tồn kho AI"
+            description={extractErrorMessage(
+              alertsQuery.error,
+              'Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại.'
+            )}
+            action={
+              <Button
+                size="small"
+                danger
+                loading={alertsQuery.isFetching}
+                onClick={() => void alertsQuery.refetch()}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        ) : !alertsQuery.isLoading && !hasBatch ? (
           <Empty
             className="py-10"
             description={
