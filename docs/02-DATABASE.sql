@@ -373,6 +373,8 @@ CREATE TABLE ai_stock_alerts (
     is_fallback             BOOLEAN        NOT NULL DEFAULT FALSE, -- TRUE nếu sinh bằng rule-based fallback
     provider_name           VARCHAR(50),
     model_name              VARCHAR(100),
+    executive_summary       TEXT,
+    target_cover_days       INTEGER        NOT NULL DEFAULT 14,
     alert_status            VARCHAR(20)    NOT NULL DEFAULT 'OPEN', -- OPEN, ACKNOWLEDGED, ORDERED, DISMISSED
     handled_by              BIGINT,
     handled_at              TIMESTAMPTZ,
