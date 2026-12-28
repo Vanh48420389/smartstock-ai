@@ -307,6 +307,58 @@ class AiProviderClientsTest {
     }
 
     @Test
+    void geminiAiClient_rejectsNullElementsInItemsAndAlertsLists() throws Exception {
+        AiProperties props = geminiProps("test-gemini-key", 1);
+
+        RestClient.Builder visionBuilder = RestClient.builder();
+        MockRestServiceServer visionServer = MockRestServiceServer.bindTo(visionBuilder).build();
+        RestClient visionRest = visionBuilder.build();
+        GeminiAiClient visionClient = new GeminiAiClient(props, promptLoader, objectMapper, visionRest, visionRest);
+
+        String nullItemJson = """
+                {
+                  "isValidInvoice": true,
+                  "rejectionReason": null,
+                  "overallConfidence": 0.9,
+                  "supplier": {"name": "ABC", "phone": null, "taxCode": null, "address": null},
+                  "invoiceNumber": "HD-1",
+                  "invoiceDate": "2026-12-20",
+                  "currency": "VND",
+                  "grandTotal": 0,
+                  "items": [null]
+                }
+                """;
+        visionServer.expect(requestTo(GEMINI_URL))
+                .andRespond(withSuccess(wrapGeminiResponse(nullItemJson, 10, 5), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> visionClient.extractInvoiceFromImage(new byte[]{1}, "image/jpeg", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.AI_PROVIDER_ERROR);
+        visionServer.verify();
+
+        RestClient.Builder alertBuilder = RestClient.builder();
+        MockRestServiceServer alertServer = MockRestServiceServer.bindTo(alertBuilder).build();
+        RestClient alertRest = alertBuilder.build();
+        GeminiAiClient alertClient = new GeminiAiClient(props, promptLoader, objectMapper, alertRest, alertRest);
+
+        String nullAlertJson = """
+                {
+                  "executiveSummary": "Tom tat ngan gon hop le.",
+                  "alerts": [null]
+                }
+                """;
+        alertServer.expect(requestTo(GEMINI_URL))
+                .andRespond(withSuccess(wrapGeminiResponse(nullAlertJson, 10, 5), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> alertClient.analyzeLowStock(sampleLowStockInput()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.AI_PROVIDER_ERROR);
+        alertServer.verify();
+    }
+
+    @Test
     void geminiAiClient_analyzeLowStock_usesTemperature02AndParsesOutput() throws Exception {
         AiProperties props = geminiProps("test-gemini-key", 1);
         RestClient.Builder builder = RestClient.builder();

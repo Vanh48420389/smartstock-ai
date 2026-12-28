@@ -14,6 +14,7 @@ import {
   Spin,
   Table,
   Tag,
+  Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
 import { useAuthStore } from '@/app/authStore';
@@ -48,11 +49,12 @@ function ConfirmReceiptModalBody({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { message } = App.useApp();
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.isAdmin);
 
   const confirmMutation = useMutation({
     mutationFn: () =>
       receiptApi.confirmReceipt(receipt.id, {
-        updateProductImportPrice: updateImportPrice,
+        updateProductImportPrice: isAdmin ? updateImportPrice : false,
       }),
     onSuccess: (confirmed) => {
       setSubmitError(null);
@@ -94,14 +96,19 @@ function ConfirmReceiptModalBody({
         </div>
       </div>
 
-      <Checkbox
-        checked={updateImportPrice}
-        onChange={(e) => setUpdateImportPrice(e.target.checked)}
-      >
-        <span className="text-sm text-slate-700">
-          Cập nhật giá nhập mới trên phiếu vào danh mục sản phẩm
+      <Tooltip title={!isAdmin ? 'Chỉ ADMIN mới được cập nhật giá nhập' : undefined}>
+        <span className="inline-block">
+          <Checkbox
+            checked={isAdmin ? updateImportPrice : false}
+            disabled={!isAdmin}
+            onChange={(e) => setUpdateImportPrice(e.target.checked)}
+          >
+            <span className={`text-sm ${isAdmin ? 'text-slate-700' : 'text-slate-400'}`}>
+              Cập nhật giá nhập mới trên phiếu vào danh mục sản phẩm
+            </span>
+          </Checkbox>
         </span>
-      </Checkbox>
+      </Tooltip>
 
       <div className="flex justify-end gap-2 pt-2">
         <Button onClick={onCancel} disabled={confirmMutation.isPending}>

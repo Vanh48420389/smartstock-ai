@@ -78,10 +78,15 @@ export function LowStockAlertPage() {
     onSuccess: (result) => {
       setAnalyzeError(null);
       setSelectedRowKeys([]);
+      queryClient.setQueryData(['ai-stock-alerts', 'ALL'], result);
       if (statusFilter === 'ALL') {
-        queryClient.setQueryData(['ai-stock-alerts', 'ALL'], result);
+        void queryClient.invalidateQueries({
+          queryKey: ['ai-stock-alerts'],
+          refetchType: 'inactive',
+        });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['ai-stock-alerts'] });
       }
-      void queryClient.invalidateQueries({ queryKey: ['ai-stock-alerts'] });
       if (result.fromCache) {
         message.info('Đang hiển thị kết quả phân tích gần nhất từ bộ nhớ đệm (6 giờ).');
       } else if (result.isFallback) {
@@ -370,7 +375,11 @@ export function LowStockAlertPage() {
               type="primary"
               icon={<SyncOutlined spin={analyzeMutation.isPending} />}
               loading={analyzeMutation.isPending}
-              onClick={() => analyzeMutation.mutate({ forceRefresh: hasBatch })}
+              onClick={() =>
+                analyzeMutation.mutate({
+                  forceRefresh: hasBatch && analysis?.targetCoverDays === targetCoverDays,
+                })
+              }
             >
               Phân tích mới bằng AI
             </Button>

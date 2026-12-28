@@ -15,7 +15,7 @@ import java.util.List;
  */
 public record LowStockAiOutputSchema(
         @NotBlank String executiveSummary,
-        @NotNull @Valid List<LowStockAiAlertItem> alerts
+        @NotNull List<@NotNull @Valid LowStockAiAlertItem> alerts
 ) {
     public record LowStockAiAlertItem(
             @NotNull Long productId,

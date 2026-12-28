@@ -304,12 +304,43 @@ class AiReceiptScanIntegrationTest {
 
         long scanLogId = scanValidJpegAndGetId(staffToken);
 
-        Map<String, Object> confirmPayload = Map.of(
+        Map<String, Object> staffForbiddenPayload = Map.of(
                 "supplierId", supplierId,
                 "invoiceNumber", "HD-CFM-" + suffix,
                 "receiptDate", LocalDate.now(ZoneOffset.UTC).toString(),
                 "saveAsDraft", false,
                 "updateProductImportPrice", true,
+                "note", "Staff thu cap nhat gia nhap",
+                "items", List.of(
+                        Map.of(
+                                "productId", productId,
+                                "quantity", 20,
+                                "unitPrice", new BigDecimal("3200.00"),
+                                "rawExtractedName", "San pham raw OCR",
+                                "note", "OK"
+                        )
+                )
+        );
+
+        // STAFF cannot confirm AI scan with updateProductImportPrice=true -> 403 FORBIDDEN & log stays EXTRACTED
+        mockMvc.perform(post("/api/v1/ai/receipts/" + scanLogId + "/confirm")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(staffForbiddenPayload)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        assertThat(getCurrentStock(productId)).isZero();
+        AiScanLog stillExtracted = aiScanLogRepository.findById(scanLogId).orElseThrow();
+        assertThat(stillExtracted.getStatus().name()).isEqualTo("EXTRACTED");
+
+        Map<String, Object> confirmPayload = Map.of(
+                "supplierId", supplierId,
+                "invoiceNumber", "HD-CFM-" + suffix,
+                "receiptDate", LocalDate.now(ZoneOffset.UTC).toString(),
+                "saveAsDraft", false,
+                "updateProductImportPrice", false,
                 "note", "Da kiem duyet hoa don",
                 "items", List.of(
                         Map.of(
@@ -341,12 +372,12 @@ class AiReceiptScanIntegrationTest {
         assertThat(getCurrentStock(productId)).isEqualTo(20);
         assertThat(countMovementsForProduct(productId)).isEqualTo(1);
 
-        BigDecimal updatedImportPrice = jdbcTemplate.queryForObject(
+        BigDecimal unchangedImportPrice = jdbcTemplate.queryForObject(
                 "SELECT import_price FROM products WHERE id = ?",
                 BigDecimal.class,
                 productId
         );
-        assertThat(updatedImportPrice).isEqualByComparingTo("3200.00");
+        assertThat(unchangedImportPrice).isEqualByComparingTo("3000.00");
 
         String rawExtractedName = jdbcTemplate.queryForObject(
                 "SELECT raw_extracted_name FROM stock_receipt_items WHERE receipt_id = ? AND product_id = ?",
@@ -481,12 +512,13 @@ class AiReceiptScanIntegrationTest {
         mockMvc.perform(get("/api/v1/ai/receipts/logs"))
                 .andExpect(status().isUnauthorized());
 
-        // Creator can download original image with exact bytes and nosniff
+        // Creator can download original image with exact bytes, nosniff, and private no-store cache header
         mockMvc.perform(get("/api/v1/ai/receipts/" + staff1ScanId + "/image")
                         .header(HttpHeaders.AUTHORIZATION, bearer(staff1Token)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("image/jpeg"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-store"))
                 .andExpect(content().bytes(VALID_JPEG_BYTES));
 
         // Another STAFF gets 403 on preview, image, confirm, reject
@@ -770,6 +802,181 @@ class AiReceiptScanIntegrationTest {
         assertThat(conflictCount.get()).isEqualTo(1);
         assertThat(getCurrentStock(productId)).isEqualTo(5);
         assertThat(countMovementsForProduct(productId)).isEqualTo(1);
+    }
+
+    @Test
+    void confirm_updateImportPriceTrue_allowedForAdmin() throws Exception {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        String sku = "AIADM-" + suffix;
+
+        long supplierId = createSupplier(adminToken, "NCC-ADM-" + suffix, "NCC Admin Price " + suffix, null, null);
+        long productId = createProduct(adminToken, sku, "SP Admin Price " + suffix, "chai", new BigDecimal("3000.00"), new BigDecimal("5000.00"));
+
+        ExtractedInvoiceSchema schema = new ExtractedInvoiceSchema(
+                true, null, new BigDecimal("0.94"),
+                new ExtractedInvoiceSchema.ExtractedSupplier("NCC Admin Price " + suffix, null, null, null),
+                "HD-ADM-" + suffix, LocalDate.now(ZoneOffset.UTC).toString(), "VND", new BigDecimal("32000.00"),
+                List.of(new ExtractedInvoiceSchema.ExtractedInvoiceItem(
+                        sku, "SP Admin Price " + suffix, "chai", 10, new BigDecimal("3200.00"), new BigDecimal("32000.00"), new BigDecimal("0.94"), null
+                ))
+        );
+        when(aiProviderClient.extractInvoiceFromImage(any(byte[].class), eq("image/jpeg"), any()))
+                .thenReturn(new AiCallResult<>(schema, "{}", "GEMINI", "gemini-2.5-flash", 80, 40, 500));
+
+        long scanLogId = scanValidJpegAndGetId(staffToken);
+
+        Map<String, Object> confirmPayload = Map.of(
+                "supplierId", supplierId,
+                "saveAsDraft", false,
+                "updateProductImportPrice", true,
+                "items", List.of(Map.of("productId", productId, "quantity", 10, "unitPrice", new BigDecimal("3200.00")))
+        );
+
+        MvcResult result = mockMvc.perform(post("/api/v1/ai/receipts/" + scanLogId + "/confirm")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(confirmPayload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
+                .andReturn();
+
+        long receiptId = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("id").asLong();
+        createdReceiptIds.add(receiptId);
+
+        BigDecimal updatedImportPrice = jdbcTemplate.queryForObject(
+                "SELECT import_price FROM products WHERE id = ?",
+                BigDecimal.class,
+                productId
+        );
+        assertThat(updatedImportPrice).isEqualByComparingTo("3200.00");
+    }
+
+    @Test
+    void scan_noteExceeding500Chars_returns400ValidationError() throws Exception {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        MockMultipartFile file = new MockMultipartFile("file", "note.jpg", "image/jpeg", VALID_JPEG_BYTES);
+        String longNote = "a".repeat(501);
+
+        mockMvc.perform(multipart("/api/v1/ai/receipts/scan")
+                        .file(file)
+                        .param("note", longNote)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(aiProviderClient);
+    }
+
+    @Test
+    void scan_validInvoiceWithEmptyItems_returns422AndLogsFailed() throws Exception {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        ExtractedInvoiceSchema emptyItemsSchema = new ExtractedInvoiceSchema(
+                true,
+                null,
+                new BigDecimal("0.85"),
+                new ExtractedInvoiceSchema.ExtractedSupplier("NCC Empty", null, null, null),
+                "HD-EMPTY",
+                LocalDate.now(ZoneOffset.UTC).toString(),
+                "VND",
+                BigDecimal.ZERO,
+                List.of()
+        );
+        when(aiProviderClient.extractInvoiceFromImage(any(byte[].class), eq("image/jpeg"), any()))
+                .thenReturn(new AiCallResult<>(emptyItemsSchema, "{}", "GEMINI", "gemini-2.5-flash", 60, 20, 400));
+
+        MockMultipartFile file = new MockMultipartFile("file", "empty-items.jpg", "image/jpeg", VALID_JPEG_BYTES);
+        MvcResult result = mockMvc.perform(multipart("/api/v1/ai/receipts/scan")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("AI_INVALID_DOCUMENT"))
+                .andExpect(jsonPath("$.data.status").value("FAILED"))
+                .andReturn();
+
+        long scanLogId = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("scanLogId").asLong();
+        createdScanLogIds.add(scanLogId);
+
+        AiScanLog dbLog = aiScanLogRepository.findById(scanLogId).orElseThrow();
+        assertThat(dbLog.getStatus().name()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void scan_unexpectedRuntimeException_sanitizesErrorMessageAndLogsFailed() throws Exception {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        when(aiProviderClient.extractInvoiceFromImage(any(byte[].class), eq("image/jpeg"), any()))
+                .thenThrow(new IllegalStateException("internal secret db password leak"));
+
+        MockMultipartFile file = new MockMultipartFile("file", "crash.jpg", "image/jpeg", VALID_JPEG_BYTES);
+        mockMvc.perform(multipart("/api/v1/ai/receipts/scan")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("AI_PROVIDER_ERROR"));
+
+        Long latestLogId = jdbcTemplate.queryForObject(
+                "SELECT id FROM ai_scan_logs ORDER BY id DESC LIMIT 1",
+                Long.class
+        );
+        assertThat(latestLogId).isNotNull();
+        createdScanLogIds.add(latestLogId);
+        Map<String, Object> dbRow = jdbcTemplate.queryForMap(
+                "SELECT status, error_message FROM ai_scan_logs WHERE id = ?",
+                latestLogId
+        );
+        assertThat(dbRow.get("status")).isEqualTo("FAILED");
+        assertThat(String.valueOf(dbRow.get("error_message")))
+                .doesNotContain("secret")
+                .doesNotContain("password")
+                .contains("Không thể kết nối dịch vụ AI");
+    }
+
+    @Test
+    void scan_postAiProcessingFailure_marksLogFailedInsteadOfStuckProcessing() throws Exception {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        List<ExtractedInvoiceSchema.ExtractedInvoiceItem> itemsWithNull = new ArrayList<>();
+        itemsWithNull.add(null);
+        ExtractedInvoiceSchema badSchema = new ExtractedInvoiceSchema(
+                true,
+                null,
+                new BigDecimal("0.90"),
+                new ExtractedInvoiceSchema.ExtractedSupplier("NCC PostAI", null, null, null),
+                "HD-POSTAI",
+                LocalDate.now(ZoneOffset.UTC).toString(),
+                "VND",
+                BigDecimal.ZERO,
+                itemsWithNull
+        );
+        when(aiProviderClient.extractInvoiceFromImage(any(byte[].class), eq("image/jpeg"), any()))
+                .thenReturn(new AiCallResult<>(badSchema, "{}", "GEMINI", "gemini-2.5-flash", 50, 15, 350));
+
+        MockMultipartFile file = new MockMultipartFile("file", "post-ai-fail.jpg", "image/jpeg", VALID_JPEG_BYTES);
+        mockMvc.perform(multipart("/api/v1/ai/receipts/scan")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("AI_PROVIDER_ERROR"));
+
+        Long latestLogId = jdbcTemplate.queryForObject(
+                "SELECT id FROM ai_scan_logs ORDER BY id DESC LIMIT 1",
+                Long.class
+        );
+        assertThat(latestLogId).isNotNull();
+        createdScanLogIds.add(latestLogId);
+        Map<String, Object> dbRow = jdbcTemplate.queryForMap(
+                "SELECT status, error_message FROM ai_scan_logs WHERE id = ?",
+                latestLogId
+        );
+        assertThat(dbRow.get("status")).isEqualTo("FAILED");
+        assertThat(String.valueOf(dbRow.get("error_message")))
+                .contains("Lỗi xử lý dữ liệu hóa đơn sau khi trích xuất từ AI");
     }
 
     private long createProductWithBarcode(

@@ -157,6 +157,7 @@ function ReceiptScanDraftWorkspace({
   const [form] = Form.useForm<DraftHeaderFormValues>();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.isAdmin);
 
   const [rows, setRows] = useState<EditableScanRow[]>(() => buildEditableRowsFromPreview(preview));
   const [selectedSupplierId, setSelectedSupplierId] = useState<number | undefined>(
@@ -362,9 +363,7 @@ function ReceiptScanDraftWorkspace({
 
   const computedGrandTotal = useMemo(() => computeScanGrandTotal(rows), [rows]);
   const extractedGrandTotal = preview.extractedMeta.extractedGrandTotal;
-  const hasGrandTotalWarning =
-    preview.extractedMeta.warnings.includes('GRAND_TOTAL_MISMATCH') ||
-    isGrandTotalMismatch(computedGrandTotal, extractedGrandTotal);
+  const hasGrandTotalWarning = isGrandTotalMismatch(computedGrandTotal, extractedGrandTotal);
 
   const isConfirmReady = canConfirmAiScan(selectedSupplierId, rows);
   const invalidRowCount = countInvalidAiScanRows(rows);
@@ -463,13 +462,13 @@ function ReceiptScanDraftWorkspace({
       invoiceNumber: trimmedInvoice || null,
       receiptDate: values.receiptDate ? values.receiptDate.format('YYYY-MM-DD') : null,
       saveAsDraft: values.saveAsDraft,
-      updateProductImportPrice: values.saveAsDraft ? false : values.updateProductImportPrice,
+      updateProductImportPrice: !isAdmin || values.saveAsDraft ? false : values.updateProductImportPrice,
       note: trimmedNote || null,
       items: rows.map((row) => ({
         productId: row.productId!,
         quantity: row.quantity!,
         unitPrice: row.unitPrice ?? 0,
-        rawExtractedName: row.rawName || null,
+        rawExtractedName: row.rawName?.trim() ? row.rawName.trim().slice(0, 255) : null,
         note: row.note.trim() || null,
       })),
     });
@@ -1037,14 +1036,16 @@ function ReceiptScanDraftWorkspace({
                         />
                       </Form.Item>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className={saveAsDraft ? 'text-slate-400' : 'text-slate-700'}>
-                        Cập nhật giá nhập mới vào SP
-                      </span>
-                      <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
-                        <Switch size="small" disabled={saveAsDraft} />
-                      </Form.Item>
-                    </div>
+                    <Tooltip title={!isAdmin ? 'Chỉ ADMIN mới được cập nhật giá nhập' : undefined}>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className={!isAdmin || saveAsDraft ? 'text-slate-400' : 'text-slate-700'}>
+                          Cập nhật giá nhập mới vào SP
+                        </span>
+                        <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
+                          <Switch size="small" disabled={!isAdmin || saveAsDraft} />
+                        </Form.Item>
+                      </div>
+                    </Tooltip>
                   </div>
                 </Col>
               </Row>
@@ -1188,6 +1189,7 @@ export function ReceiptScanPage() {
 
   const [activeTab, setActiveTab] = useState<'scan' | 'logs'>('scan');
   const [activePreview, setActivePreview] = useState<ReceiptScanPreviewResponse | null>(null);
+  const [previewNonce, setPreviewNonce] = useState(0);
   const [confirmedReceipt, setConfirmedReceipt] = useState<ReceiptResponse | null>(null);
   const [scanError, setScanError] = useState<unknown>(null);
 
@@ -1203,6 +1205,7 @@ export function ReceiptScanPage() {
       setScanError(null);
       setConfirmedReceipt(null);
       setActivePreview(preview);
+      setPreviewNonce((n) => n + 1);
       invalidateAiScanRelatedQueries(queryClient, { confirmed: false });
       message.success(
         `Trích xuất hóa đơn thành công (#${preview.scanLogId}). Vui lòng kiểm tra trước khi xác nhận.`
@@ -1233,6 +1236,7 @@ export function ReceiptScanPage() {
       setConfirmedReceipt(null);
       setScanError(null);
       setActivePreview(preview);
+      setPreviewNonce((n) => n + 1);
       setActiveTab('scan');
       message.info(`Đã mở lại bản nháp quét hóa đơn #${scanLogId}`);
     } catch (error) {
@@ -1414,7 +1418,7 @@ export function ReceiptScanPage() {
     </Card>
   ) : activePreview ? (
     <ReceiptScanDraftWorkspace
-      key={activePreview.scanLogId}
+      key={`${activePreview.scanLogId}-${previewNonce}`}
       preview={activePreview}
       onScanAnother={() => {
         setActivePreview(null);
@@ -1459,6 +1463,30 @@ export function ReceiptScanPage() {
           Làm mới
         </Button>
       </div>
+
+      {logsQuery.isError ? (
+        <Alert
+          role="alert"
+          type="error"
+          showIcon
+          className="mb-4"
+          message="Không thể tải lịch sử quét hóa đơn AI"
+          description={extractErrorMessage(
+            logsQuery.error,
+            'Đã xảy ra lỗi khi kết nối máy chủ. Vui lòng thử lại.'
+          )}
+          action={
+            <Button
+              size="small"
+              danger
+              loading={logsQuery.isFetching}
+              onClick={() => void logsQuery.refetch()}
+            >
+              Thử lại
+            </Button>
+          }
+        />
+      ) : null}
 
       <Table<AiScanLogSummaryResponse>
         rowKey="scanLogId"

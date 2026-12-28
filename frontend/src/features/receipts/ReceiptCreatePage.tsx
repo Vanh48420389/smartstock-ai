@@ -23,10 +23,12 @@ import {
   Switch,
   Table,
   Tag,
+  Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/app/authStore';
 import { productApi, type ProductResponse } from '@/features/products/productApi';
 import {
   QuickCreateProductModal,
@@ -130,6 +132,7 @@ export function ReceiptCreatePage() {
   const location = useLocation();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.isAdmin);
 
   const locationState = (location.state as ReceiptCreateLocationState | null) ?? null;
   const prefillItems = useMemo(
@@ -448,7 +451,8 @@ export function ReceiptCreatePage() {
       invoiceNumber: trimmedInvoice && trimmedInvoice.length > 0 ? trimmedInvoice : null,
       receiptDate: values.receiptDate ? values.receiptDate.format('YYYY-MM-DD') : null,
       confirmImmediately: values.confirmImmediately,
-      updateProductImportPrice: values.confirmImmediately ? values.updateProductImportPrice : false,
+      updateProductImportPrice:
+        isAdmin && values.confirmImmediately ? values.updateProductImportPrice : false,
       note: trimmedNote && trimmedNote.length > 0 ? trimmedNote : null,
       items: lines.map((line) => ({
         productId: line.productId!,
@@ -829,18 +833,20 @@ export function ReceiptCreatePage() {
                   </Form.Item>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs ${
-                      confirmImmediately ? 'text-slate-700' : 'text-slate-400'
-                    }`}
-                  >
-                    Cập nhật giá nhập mới vào SP
-                  </span>
-                  <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
-                    <Switch size="small" disabled={!confirmImmediately} />
-                  </Form.Item>
-                </div>
+                <Tooltip title={!isAdmin ? 'Chỉ ADMIN mới được cập nhật giá nhập' : undefined}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs ${
+                        isAdmin && confirmImmediately ? 'text-slate-700' : 'text-slate-400'
+                      }`}
+                    >
+                      Cập nhật giá nhập mới vào SP
+                    </span>
+                    <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
+                      <Switch size="small" disabled={!isAdmin || !confirmImmediately} />
+                    </Form.Item>
+                  </div>
+                </Tooltip>
               </div>
             </Col>
           </Row>

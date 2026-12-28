@@ -176,7 +176,12 @@ public class AiStockAlertService {
                 .map(draft -> toFallbackResolvedDraft(metricsById.get(draft.productId()), draft))
                 .sorted(ALERT_DISPLAY_COMPARATOR)
                 .toList();
-        return new ResolvedBatch(fallbackResult.executiveSummary(), drafts);
+        List<UrgencyLevel> urgencies = drafts.stream()
+                .map(ResolvedAlertDraft::urgencyLevel)
+                .toList();
+        LowStockProductMetrics mostUrgent = drafts.isEmpty() ? null : drafts.get(0).metrics();
+        String executiveSummary = ruleBasedAlertFallback.buildExecutiveSummaryFromUrgencies(urgencies, mostUrgent);
+        return new ResolvedBatch(executiveSummary, drafts);
     }
 
     private ResolvedBatch reconcileLlmOutput(

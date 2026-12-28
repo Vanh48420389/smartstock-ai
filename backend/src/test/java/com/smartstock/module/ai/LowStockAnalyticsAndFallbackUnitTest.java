@@ -1,22 +1,49 @@
 package com.smartstock.module.ai;
 
+import com.smartstock.module.ai.client.AiProviderClient;
+import com.smartstock.module.ai.dto.ExtractedInvoiceSchema;
 import com.smartstock.module.ai.dto.LowStockAiInput.LowStockProductMetrics;
+import com.smartstock.module.ai.dto.ReceiptScanPreviewResponse;
+import com.smartstock.module.ai.dto.StockAlertAnalysisResponse;
 import com.smartstock.module.ai.entity.AlertReasonCode;
 import com.smartstock.module.ai.entity.UrgencyLevel;
+import com.smartstock.module.ai.repository.AiStockAlertRepository;
+import com.smartstock.module.ai.repository.SalesVelocityQueryRepository;
 import com.smartstock.module.ai.repository.SalesVelocityQueryRepository.SalesVelocityRow;
+import com.smartstock.module.ai.service.AiStockAlertService;
+import com.smartstock.module.ai.service.AiStockAlertTxService;
 import com.smartstock.module.ai.service.LowStockAnalyticsService;
+import com.smartstock.module.ai.service.ReceiptMatchingService;
 import com.smartstock.module.ai.service.RuleBasedAlertFallback;
 import com.smartstock.module.ai.service.RuleBasedAlertFallback.FallbackAlertDraft;
 import com.smartstock.module.ai.service.RuleBasedAlertFallback.FallbackAnalysisResult;
+import com.smartstock.common.exception.BusinessException;
+import com.smartstock.common.exception.ErrorCode;
+import com.smartstock.common.security.UserPrincipal;
+import com.smartstock.module.auth.entity.User;
+import com.smartstock.module.auth.repository.UserRepository;
+import com.smartstock.module.catalog.repository.ProductRepository;
+import com.smartstock.module.catalog.repository.ProductRepository.ProductSimilarityProjection;
+import com.smartstock.module.catalog.repository.SupplierRepository;
+import com.smartstock.module.catalog.repository.SupplierRepository.SupplierSimilarityProjection;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LowStockAnalyticsAndFallbackUnitTest {
 
@@ -181,6 +208,129 @@ class LowStockAnalyticsAndFallbackUnitTest {
             assertThat(draft.actionAdvice()).hasSizeBetween(10, 250);
             assertThat(draft.suggestedReorderQty()).isGreaterThanOrEqualTo(0);
         });
+    }
+
+    @Test
+    void fallback_executiveSummaryMatchesSortedMostUrgentItem() {
+        AiProviderClient mockClient = mock(AiProviderClient.class);
+        AiStockAlertTxService mockTx = mock(AiStockAlertTxService.class);
+        AiStockAlertService service = new AiStockAlertService(mockClient, analyticsService, fallback, mockTx);
+
+        LowStockProductMetrics mediumItem = analyticsService.computeMetrics(
+                row(10L, "MED-1", "Mặt hàng Trung bình", "chai", 4, 10, 0, 0), 14);
+        LowStockProductMetrics criticalItem = analyticsService.computeMetrics(
+                row(11L, "CRIT-1", "Mặt hàng Nguy kịch", "lon", 0, 10, 14, 60), 14);
+
+        when(mockTx.checkCacheOrRateLimit(14, false)).thenReturn(Optional.empty());
+        // Deliberately supply MEDIUM first, CRITICAL second
+        when(mockTx.computeLowStockCandidates(14, 20)).thenReturn(List.of(mediumItem, criticalItem));
+        when(mockClient.analyzeLowStock(any())).thenThrow(new BusinessException(ErrorCode.AI_PROVIDER_ERROR, "timeout"));
+
+        ArgumentCaptor<String> summaryCaptor = ArgumentCaptor.forClass(String.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AiStockAlertTxService.ResolvedAlertDraft>> draftsCaptor =
+                ArgumentCaptor.forClass(List.class);
+        when(mockTx.persistBatch(eq(14), summaryCaptor.capture(), draftsCaptor.capture(), eq(1L)))
+                .thenReturn(mock(StockAlertAnalysisResponse.class));
+
+        UserPrincipal principal = mock(UserPrincipal.class);
+        when(principal.getId()).thenReturn(1L);
+        service.analyzeStockAlerts(null, principal);
+
+        assertThat(draftsCaptor.getValue().get(0).metrics().productId()).isEqualTo(11L);
+        assertThat(summaryCaptor.getValue())
+                .contains("Mặt hàng Nguy kịch")
+                .doesNotContain("Mặt hàng Trung bình");
+    }
+
+    @Test
+    void persistBatch_whenNoProductsFound_returnsEmptyResponseInsteadOfThrowing() {
+        AiStockAlertRepository alertRepo = mock(AiStockAlertRepository.class);
+        SalesVelocityQueryRepository velocityRepo = mock(SalesVelocityQueryRepository.class);
+        ProductRepository productRepo = mock(ProductRepository.class);
+        UserRepository userRepo = mock(UserRepository.class);
+
+        User activeUser = mock(User.class);
+        when(activeUser.isActive()).thenReturn(true);
+        when(userRepo.findById(1L)).thenReturn(Optional.of(activeUser));
+        when(productRepo.findAllById(any())).thenReturn(List.of());
+        when(alertRepo.saveAllAndFlush(any())).thenReturn(List.of());
+
+        AiStockAlertTxService txService = new AiStockAlertTxService(
+                alertRepo, velocityRepo, analyticsService, productRepo, userRepo
+        );
+
+        LowStockProductMetrics metrics = analyticsService.computeMetrics(
+                row(99L, "GONE-1", "Đã xóa", "chai", 0, 10, 0, 0), 14);
+        AiStockAlertTxService.ResolvedAlertDraft draft = new AiStockAlertTxService.ResolvedAlertDraft(
+                metrics, UrgencyLevel.CRITICAL, AlertReasonCode.OUT_OF_STOCK,
+                "Hết hàng", 20, "Nhập gấp", true, "RULE_BASED", "deterministic-fallback-v1"
+        );
+
+        StockAlertAnalysisResponse response = txService.persistBatch(14, "Tóm tắt", List.of(draft), 1L);
+        assertThat(response.analysisBatchId()).isNull();
+        assertThat(response.alerts()).isEmpty();
+        assertThat(response.summaryCounts().critical()).isZero();
+    }
+
+    @Test
+    void receiptMatching_suggestedMatch_filtersOutLowScoreSecondaryCandidates() {
+        SupplierRepository supplierRepo = mock(SupplierRepository.class);
+        ProductRepository productRepo = mock(ProductRepository.class);
+        ReceiptMatchingService matchingService = new ReceiptMatchingService(supplierRepo, productRepo);
+
+        SupplierSimilarityProjection supGood = mock(SupplierSimilarityProjection.class);
+        when(supGood.getId()).thenReturn(1L);
+        when(supGood.getCode()).thenReturn("NCC-01");
+        when(supGood.getName()).thenReturn("Cong ty ABC");
+        when(supGood.getScore()).thenReturn(0.70);
+        SupplierSimilarityProjection supNoise = mock(SupplierSimilarityProjection.class);
+        when(supNoise.getId()).thenReturn(2L);
+        when(supNoise.getCode()).thenReturn("NCC-02");
+        when(supNoise.getName()).thenReturn("Khac hoan toan");
+        when(supNoise.getScore()).thenReturn(0.05);
+
+        when(supplierRepo.findTopActiveByNameSimilarity(anyString(), anyDouble(), anyInt()))
+                .thenReturn(List.of(supGood, supNoise));
+
+        ProductSimilarityProjection prodGood = mock(ProductSimilarityProjection.class);
+        when(prodGood.getId()).thenReturn(10L);
+        when(prodGood.getSku()).thenReturn("SP-01");
+        when(prodGood.getName()).thenReturn("Nuoc suoi");
+        when(prodGood.getUnit()).thenReturn("chai");
+        when(prodGood.getCurrentStock()).thenReturn(5);
+        when(prodGood.getImportPrice()).thenReturn(new BigDecimal("3000.00"));
+        when(prodGood.getScore()).thenReturn(0.80);
+
+        ProductSimilarityProjection prodNoise = mock(ProductSimilarityProjection.class);
+        when(prodNoise.getId()).thenReturn(11L);
+        when(prodNoise.getSku()).thenReturn("SP-02");
+        when(prodNoise.getName()).thenReturn("Banh quy");
+        when(prodNoise.getUnit()).thenReturn("hop");
+        when(prodNoise.getScore()).thenReturn(0.10);
+
+        when(productRepo.findTopActiveByNameSimilarity(anyString(), anyDouble(), anyInt()))
+                .thenReturn(List.of(prodGood, prodNoise));
+
+        ExtractedInvoiceSchema extracted = new ExtractedInvoiceSchema(
+                true, null, new BigDecimal("0.90"),
+                new ExtractedInvoiceSchema.ExtractedSupplier("Cong ty ABC", null, null, null),
+                "HD-1", "2026-12-20", "VND", new BigDecimal("3000.00"),
+                List.of(new ExtractedInvoiceSchema.ExtractedInvoiceItem(
+                        null, "Nuoc suoi", "chai", 1, new BigDecimal("3000.00"),
+                        new BigDecimal("3000.00"), new BigDecimal("0.90"), null
+                ))
+        );
+
+        ReceiptScanPreviewResponse preview = matchingService.buildPreview(
+                100L, "GEMINI", "gemini-2.5-flash", 500, extracted
+        );
+        assertThat(preview.supplierMatch().matchStatus()).isEqualTo(ReceiptScanPreviewResponse.MatchStatus.SUGGESTED_MATCH);
+        assertThat(preview.supplierMatch().candidates()).extracting(ReceiptScanPreviewResponse.SupplierCandidate::id)
+                .containsExactly(1L);
+        assertThat(preview.items().get(0).matchStatus()).isEqualTo(ReceiptScanPreviewResponse.MatchStatus.SUGGESTED_MATCH);
+        assertThat(preview.items().get(0).candidates()).extracting(ReceiptScanPreviewResponse.ProductCandidate::id)
+                .containsExactly(10L);
     }
 
     private static SalesVelocityRow row(

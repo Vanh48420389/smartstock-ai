@@ -24,7 +24,7 @@ public record ExtractedInvoiceSchema(
         String invoiceDate,
         @NotBlank @Pattern(regexp = "VND|USD") String currency,
         @DecimalMin("0.00") BigDecimal grandTotal,
-        @NotNull @Valid List<ExtractedInvoiceItem> items
+        @NotNull List<@NotNull @Valid ExtractedInvoiceItem> items
 ) {
     public record ExtractedSupplier(
             String name,

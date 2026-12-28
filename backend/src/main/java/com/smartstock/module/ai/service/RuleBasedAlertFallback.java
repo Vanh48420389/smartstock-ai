@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Deterministic rule-based fallback generator for AI Feature 2 low-stock alerts.
@@ -244,15 +243,5 @@ public class RuleBasedAlertFallback {
             return text;
         }
         return text.substring(0, maxLen - 3).trim() + "...";
-    }
-
-    public static LowStockProductMetrics findMostUrgent(
-            List<LowStockProductMetrics> orderedCandidates,
-            Map<Long, ?> includedProductIds
-    ) {
-        return orderedCandidates.stream()
-                .filter(c -> includedProductIds.containsKey(c.productId()))
-                .findFirst()
-                .orElse(orderedCandidates.isEmpty() ? null : orderedCandidates.get(0));
     }
 }

@@ -140,6 +140,12 @@ public class StockReceiptService {
             UserPrincipal currentUser
     ) {
         User actor = InventorySupport.requireActiveUser(currentUser, userRepository);
+        if (request.shouldUpdateProductImportPrice() && currentUser.getRole() != Role.ADMIN) {
+            throw new BusinessException(
+                    ErrorCode.FORBIDDEN,
+                    "Chỉ quản trị viên (ADMIN) mới có quyền cập nhật giá nhập sản phẩm"
+            );
+        }
         Supplier supplier = findActiveSupplierOrThrow(request.supplierId());
         LocalDate receiptDate = request.receiptDate() != null ? request.receiptDate() : LocalDate.now(ZoneOffset.UTC);
         ReceiptSource resolvedSource = source != null ? source : ReceiptSource.MANUAL;
@@ -222,6 +228,13 @@ public class StockReceiptService {
             UserPrincipal currentUser
     ) {
         User actor = InventorySupport.requireActiveUser(currentUser, userRepository);
+        boolean updateImportPrice = request != null && request.shouldUpdateProductImportPrice();
+        if (updateImportPrice && currentUser.getRole() != Role.ADMIN) {
+            throw new BusinessException(
+                    ErrorCode.FORBIDDEN,
+                    "Chỉ quản trị viên (ADMIN) mới có quyền cập nhật giá nhập sản phẩm"
+            );
+        }
         StockReceipt receipt = stockReceiptRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.RESOURCE_NOT_FOUND,
@@ -269,7 +282,6 @@ public class StockReceiptService {
         }
         receipt.setTotalAmount(totalAmount);
 
-        boolean updateImportPrice = request != null && request.shouldUpdateProductImportPrice();
         inventoryCoreService.applyStockIn(
                 deltas,
                 MovementType.IN_RECEIPT,

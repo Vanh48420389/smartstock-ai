@@ -147,59 +147,86 @@ public class AiReceiptScanService {
             }
         } catch (RuntimeException ex) {
             int elapsedMs = (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - callStartNanos) / 1_000_000L);
-            String errorMsg = (ex.getMessage() != null && !ex.getMessage().isBlank())
-                    ? ex.getMessage()
-                    : "Lỗi gọi dịch vụ AI trích xuất hóa đơn";
-            aiScanLogTxService.markFailedProviderError(scanLogId, errorMsg, initialProvider, initialModel, elapsedMs);
-            if (ex instanceof BusinessException be
-                    && (be.getErrorCode() == ErrorCode.AI_PROVIDER_ERROR
-                    || be.getErrorCode() == ErrorCode.AI_RATE_LIMITED)) {
-                throw be;
+            String sanitizedFallback = "Không thể kết nối dịch vụ AI để trích xuất hóa đơn";
+            if (ex instanceof BusinessException be) {
+                String errorMsg = (be.getMessage() != null && !be.getMessage().isBlank())
+                        ? be.getMessage()
+                        : sanitizedFallback;
+                aiScanLogTxService.markFailedProviderError(scanLogId, errorMsg, initialProvider, initialModel, elapsedMs);
+                if (be.getErrorCode() == ErrorCode.AI_PROVIDER_ERROR
+                        || be.getErrorCode() == ErrorCode.AI_RATE_LIMITED) {
+                    throw be;
+                }
+                throw new BusinessException(ErrorCode.AI_PROVIDER_ERROR, sanitizedFallback, be);
             }
+            aiScanLogTxService.markFailedProviderError(scanLogId, sanitizedFallback, initialProvider, initialModel, elapsedMs);
             log.warn("Unexpected AI provider failure on scanLogId={}: {}", scanLogId, ex.getClass().getSimpleName());
             throw new BusinessException(
                     ErrorCode.AI_PROVIDER_ERROR,
-                    "Không thể kết nối dịch vụ AI để trích xuất hóa đơn",
+                    sanitizedFallback,
                     ex
             );
         }
 
-        ExtractedInvoiceSchema extracted = aiResult.parsed();
-        JsonNode extractedJson = objectMapper.valueToTree(extracted);
-        BigDecimal confidence = ReceiptMatchingService.normalizeConfidence(extracted.overallConfidence());
+        try {
+            ExtractedInvoiceSchema extracted = aiResult.parsed();
+            JsonNode extractedJson = objectMapper.valueToTree(extracted);
+            BigDecimal confidence = ReceiptMatchingService.normalizeConfidence(extracted.overallConfidence());
 
-        if (!Boolean.TRUE.equals(extracted.isValidInvoice())) {
-            String rejectionReason = normalizeNullable(extracted.rejectionReason());
-            if (rejectionReason == null) {
-                rejectionReason = DEFAULT_REJECTION_REASON;
+            if (!Boolean.TRUE.equals(extracted.isValidInvoice())
+                    || extracted.items() == null
+                    || extracted.items().isEmpty()) {
+                String rejectionReason = normalizeNullable(extracted.rejectionReason());
+                if (rejectionReason == null) {
+                    rejectionReason = DEFAULT_REJECTION_REASON;
+                }
+                aiScanLogTxService.markFailedInvalidDocument(
+                        scanLogId,
+                        aiResult,
+                        rejectionReason,
+                        extractedJson,
+                        confidence
+                );
+                throw new AiInvalidDocumentException(scanLogId, AiScanStatus.FAILED.name(), rejectionReason);
             }
-            aiScanLogTxService.markFailedInvalidDocument(
+
+            ReceiptScanPreviewResponse preview = receiptMatchingService.buildPreview(
+                    scanLogId,
+                    aiResult.providerName(),
+                    aiResult.modelName(),
+                    aiResult.latencyMs(),
+                    extracted
+            );
+            JsonNode matchedPreviewJson = objectMapper.valueToTree(preview);
+            aiScanLogTxService.markExtracted(
                     scanLogId,
                     aiResult,
-                    rejectionReason,
                     extractedJson,
+                    matchedPreviewJson,
                     confidence
             );
-            throw new AiInvalidDocumentException(scanLogId, AiScanStatus.FAILED.name(), rejectionReason);
+
+            return preview;
+        } catch (AiInvalidDocumentException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            int elapsedMs = aiResult.latencyMs() > 0
+                    ? aiResult.latencyMs()
+                    : (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - callStartNanos) / 1_000_000L);
+            String sanitizedFallback = "Lỗi xử lý dữ liệu hóa đơn sau khi trích xuất từ AI";
+            if (ex instanceof BusinessException be) {
+                String errorMsg = (be.getMessage() != null && !be.getMessage().isBlank())
+                        ? be.getMessage()
+                        : sanitizedFallback;
+                aiScanLogTxService.markFailedProviderError(
+                        scanLogId, errorMsg, aiResult.providerName(), aiResult.modelName(), elapsedMs);
+                throw be;
+            }
+            log.warn("Post-AI processing failure on scanLogId={}: {}", scanLogId, ex.getClass().getSimpleName());
+            aiScanLogTxService.markFailedProviderError(
+                    scanLogId, sanitizedFallback, aiResult.providerName(), aiResult.modelName(), elapsedMs);
+            throw new BusinessException(ErrorCode.AI_PROVIDER_ERROR, sanitizedFallback, ex);
         }
-
-        ReceiptScanPreviewResponse preview = receiptMatchingService.buildPreview(
-                scanLogId,
-                aiResult.providerName(),
-                aiResult.modelName(),
-                aiResult.latencyMs(),
-                extracted
-        );
-        JsonNode matchedPreviewJson = objectMapper.valueToTree(preview);
-        aiScanLogTxService.markExtracted(
-                scanLogId,
-                aiResult,
-                extractedJson,
-                matchedPreviewJson,
-                confidence
-        );
-
-        return preview;
     }
 
     @Transactional(readOnly = true)

@@ -143,6 +143,7 @@ public class ReceiptMatchingService {
                 double topScore = roundScore(top.getScore());
                 if (topScore >= SUPPLIER_SUGGESTED_THRESHOLD) {
                     List<SupplierCandidate> candidates = rows.stream()
+                            .filter(r -> roundScore(r.getScore()) >= SUPPLIER_CANDIDATE_THRESHOLD)
                             .map(r -> new SupplierCandidate(r.getId(), r.getCode(), r.getName(), roundScore(r.getScore())))
                             .toList();
                     return new SupplierMatch(
@@ -268,6 +269,7 @@ public class ReceiptMatchingService {
                             scaleMoney(top.getImportPrice())
                     );
                     candidates = rows.stream()
+                            .filter(r -> roundScore(r.getScore()) >= PRODUCT_CANDIDATE_THRESHOLD)
                             .map(r -> new ProductCandidate(
                                     r.getId(), r.getSku(), r.getName(), r.getUnit(), roundScore(r.getScore())
                             ))

@@ -203,6 +203,20 @@ public class AiStockAlertTxService {
         }
 
         List<AiStockAlert> saved = aiStockAlertRepository.saveAllAndFlush(entities);
+        if (saved.isEmpty()) {
+            return new StockAlertAnalysisResponse(
+                    null,
+                    analyzedAt,
+                    targetCoverDays,
+                    false,
+                    false,
+                    null,
+                    null,
+                    executiveSummary,
+                    SummaryCounts.empty(),
+                    List.of()
+            );
+        }
         return toBatchResponse(saved, saved, false);
     }
 
