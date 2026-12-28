@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "isValidInvoice",
+    "rejectionReason",
+    "overallConfidence",
+    "supplier",
+    "invoiceNumber",
+    "invoiceDate",
+    "currency",
+    "grandTotal",
+    "items"
+  ],
+  "properties": {
+    "isValidInvoice": {
+      "type": "boolean",
+      "description": "True nếu ảnh là hóa đơn/phiếu nhập hàng đọc được"
+    },
+    "rejectionReason": {
+      "type": ["string", "null"],
+      "description": "Lý do từ chối nếu isValidInvoice=false, ngược lại null"
+    },
+    "overallConfidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "supplier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "phone", "taxCode", "address"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "phone": { "type": ["string", "null"] },
+        "taxCode": { "type": ["string", "null"] },
+        "address": { "type": ["string", "null"] }
+      }
+    },
+    "invoiceNumber": { "type": ["string", "null"] },
+    "invoiceDate": {
+      "type": ["string", "null"],
+      "description": "Định dạng YYYY-MM-DD hoặc null"
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["VND", "USD"]
+    },
+    "grandTotal": {
+      "type": ["number", "null"],
+      "minimum": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rawSku",
+          "rawName",
+          "unit",
+          "quantity",
+          "unitPrice",
+          "lineTotal",
+          "confidence",
+          "note"
+        ],
+        "properties": {
+          "rawSku": { "type": ["string", "null"] },
+          "rawName": { "type": "string" },
+          "unit": { "type": ["string", "null"] },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "unitPrice": { "type": "number", "minimum": 0 },
+          "lineTotal": { "type": ["number", "null"], "minimum": 0 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

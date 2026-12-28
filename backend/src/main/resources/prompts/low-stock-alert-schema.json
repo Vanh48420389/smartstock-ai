@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["executiveSummary", "alerts"],
+  "properties": {
+    "executiveSummary": {
+      "type": "string",
+      "description": "Tóm tắt tình hình tổng thể kho trong 1-2 câu tiếng Việt"
+    },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "productId",
+          "urgencyLevel",
+          "reasonCode",
+          "explanation",
+          "suggestedReorderQty",
+          "actionAdvice"
+        ],
+        "properties": {
+          "productId": { "type": "integer" },
+          "urgencyLevel": {
+            "type": "string",
+            "enum": ["CRITICAL", "HIGH", "MEDIUM"]
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "OUT_OF_STOCK",
+              "SALES_SPIKE",
+              "PROJECTED_STOCKOUT",
+              "BELOW_THRESHOLD_STEADY",
+              "SLOW_MOVING_LOW_STOCK"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 500
+          },
+          "suggestedReorderQty": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actionAdvice": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 250
+          }
+        }
+      }
+    }
+  }
+}
