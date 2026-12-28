@@ -191,9 +191,11 @@ public class AiStockAlertService {
 
         Set<Long> seenProductIds = new HashSet<>();
         List<ResolvedAlertDraft> resolvedDrafts = new ArrayList<>(candidates.size());
+        boolean droppedHallucinatedOrInvalid = false;
 
         for (LowStockAiAlertItem item : parsed.alerts()) {
             if (item == null || item.productId() == null) {
+                droppedHallucinatedOrInvalid = true;
                 continue;
             }
             Long productId = item.productId();
@@ -201,6 +203,7 @@ public class AiStockAlertService {
             if (candidate == null) {
                 log.warn("Dropping hallucinated productId={} returned by AI provider={}",
                         productId, aiResult.providerName());
+                droppedHallucinatedOrInvalid = true;
                 continue;
             }
             if (!seenProductIds.add(productId)) {
@@ -218,6 +221,7 @@ public class AiStockAlertService {
                 log.warn("Invalid AI fields for productId={}; backfilling with rule-based fallback", productId);
                 FallbackAlertDraft fb = ruleBasedAlertFallback.buildSingleAlert(candidate);
                 resolvedDrafts.add(toFallbackResolvedDraft(candidate, fb));
+                droppedHallucinatedOrInvalid = true;
                 continue;
             }
 
@@ -250,8 +254,9 @@ public class AiStockAlertService {
 
         resolvedDrafts.sort(ALERT_DISPLAY_COMPARATOR);
 
+        boolean allBackfilled = resolvedDrafts.stream().allMatch(ResolvedAlertDraft::isFallback);
         String executiveSummary = normalizeAndClamp(parsed.executiveSummary(), 1000);
-        if (executiveSummary == null) {
+        if (executiveSummary == null || allBackfilled || droppedHallucinatedOrInvalid) {
             List<UrgencyLevel> urgencies = resolvedDrafts.stream().map(ResolvedAlertDraft::urgencyLevel).toList();
             executiveSummary = ruleBasedAlertFallback.buildExecutiveSummaryFromUrgencies(
                     urgencies,

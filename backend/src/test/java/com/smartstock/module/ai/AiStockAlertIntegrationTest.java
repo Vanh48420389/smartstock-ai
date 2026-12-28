@@ -417,6 +417,66 @@ class AiStockAlertIntegrationTest {
         verifyNoInteractions(aiProviderClient);
     }
 
+    @Test
+    void analyze_whenLlmReturnsOnlyHallucinatedProduct_regeneratesRuleBasedSummaryAndSetsFallbackTrue() throws Exception {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        String productName = "Sản phẩm Thực Tế " + suffix;
+        long prodId = insertProduct("ALT-ONLYHAL-" + suffix, productName, "hộp", 0, 12);
+
+        String bogusSummary = "Kho hoàn toàn ổn định, không có rủi ro nào.";
+        LowStockAiOutputSchema output = new LowStockAiOutputSchema(
+                bogusSummary,
+                List.of(new LowStockAiAlertItem(
+                        999999L,
+                        "CRITICAL",
+                        "OUT_OF_STOCK",
+                        "Sản phẩm ảo không hề tồn tại trong danh sách ứng viên kho.",
+                        50,
+                        "Không được phép giữ lại cảnh báo này trong hệ thống."
+                ))
+        );
+        when(aiProviderClient.analyzeLowStock(any(LowStockAiInput.class)))
+                .thenReturn(new AiCallResult<>(output, "{}", "GEMINI", "gemini-2.5-flash", 150, 80, 750));
+
+        MvcResult result = mockMvc.perform(post("/api/v1/ai/stock-alerts/analyze")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(staffToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.isFallback").value(true))
+                .andExpect(jsonPath("$.data.providerName").value("RULE_BASED"))
+                .andExpect(jsonPath("$.data.modelName").value("deterministic-fallback-v1"))
+                .andExpect(jsonPath("$.data.alerts.length()").value(1))
+                .andExpect(jsonPath("$.data.alerts[0].productId").value(prodId))
+                .andExpect(jsonPath("$.data.alerts[0].urgencyLevel").value("CRITICAL"))
+                .andExpect(jsonPath("$.data.alerts[0].reasonCode").value("OUT_OF_STOCK"))
+                .andReturn();
+
+        String returnedSummary = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("executiveSummary").asText();
+        assertThat(returnedSummary)
+                .doesNotContain("Kho hoàn toàn ổn định")
+                .contains("1 mức nguy kịch")
+                .contains(productName);
+
+        Integer hallucinatedCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_stock_alerts WHERE product_id = 999999",
+                Integer.class
+        );
+        assertThat(hallucinatedCount).isZero();
+
+        Map<String, Object> dbRow = jdbcTemplate.queryForMap(
+                "SELECT is_fallback, executive_summary FROM ai_stock_alerts WHERE product_id = ?",
+                prodId
+        );
+        assertThat(dbRow.get("is_fallback")).isEqualTo(true);
+        assertThat(String.valueOf(dbRow.get("executive_summary")))
+                .doesNotContain("Kho hoàn toàn ổn định")
+                .contains(productName);
+    }
+
     private long insertProduct(String sku, String name, String unit, int currentStock, int minThreshold) {
         Long id = jdbcTemplate.queryForObject(
                 """
