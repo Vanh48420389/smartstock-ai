@@ -289,6 +289,24 @@ class AiProviderClientsTest {
     }
 
     @Test
+    void geminiAiClient_throwsAiProviderErrorOnNullJsonLiteral() throws Exception {
+        AiProperties props = geminiProps("test-gemini-key", 1);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RestClient restClient = builder.build();
+        GeminiAiClient client = new GeminiAiClient(props, promptLoader, objectMapper, restClient, restClient);
+
+        server.expect(requestTo(GEMINI_URL))
+                .andRespond(withSuccess(wrapGeminiResponse("null", 10, 1), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.extractInvoiceFromImage(new byte[]{1}, "image/jpeg", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.AI_PROVIDER_ERROR);
+        server.verify();
+    }
+
+    @Test
     void geminiAiClient_analyzeLowStock_usesTemperature02AndParsesOutput() throws Exception {
         AiProperties props = geminiProps("test-gemini-key", 1);
         RestClient.Builder builder = RestClient.builder();

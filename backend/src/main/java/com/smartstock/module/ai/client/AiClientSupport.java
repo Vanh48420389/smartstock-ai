@@ -153,6 +153,14 @@ final class AiClientSupport {
             );
         }
 
+        if (parsed == null) {
+            log.warn("AI JSON null payload: provider={}, target={}", providerName, targetClass.getSimpleName());
+            throw new BusinessException(
+                    ErrorCode.AI_PROVIDER_ERROR,
+                    "Dữ liệu JSON từ " + providerName + " rỗng (null)"
+            );
+        }
+
         Set<ConstraintViolation<T>> violations = VALIDATOR.validate(parsed);
         if (!violations.isEmpty()) {
             String invalidFields = violations.stream()
