@@ -108,6 +108,7 @@ function ProductFormContent({
       );
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product', saved.id] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onSaved?.(saved);
       onCancel();
     },
@@ -264,7 +265,7 @@ function ProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 disabled={lockRestrictedFields}
                 className="w-full tabular-nums"
               />
@@ -282,7 +283,7 @@ function ProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 disabled={lockRestrictedFields}
                 className="w-full tabular-nums"
               />

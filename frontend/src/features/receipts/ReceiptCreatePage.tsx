@@ -599,7 +599,7 @@ export function ReceiptCreatePage() {
         <InputNumber<number>
           min={0}
           max={9999999999999.99}
-          addonAfter="₫"
+          suffix="₫"
           value={line.unitPrice}
           onChange={(val) => {
             editedPriceKeysRef.current.add(line.rowKey);

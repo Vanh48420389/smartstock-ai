@@ -679,7 +679,7 @@ function ReceiptScanDraftWorkspace({
         <InputNumber<number>
           min={0}
           max={9999999999999.99}
-          addonAfter="₫"
+          suffix="₫"
           value={row.unitPrice}
           status={row.unitPrice === null || row.unitPrice < 0 ? 'error' : undefined}
           onChange={(val) => {

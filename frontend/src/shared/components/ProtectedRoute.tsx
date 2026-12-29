@@ -27,8 +27,8 @@ export function ProtectedRoute({ requiredRole, children }: ProtectedRouteProps) 
           title="403 — Không có quyền truy cập"
           subTitle="Chức năng này chỉ dành cho Quản trị viên (ADMIN). Tài khoản Nhân viên (STAFF) không được phép truy cập."
           extra={
-            <Button type="primary" onClick={() => navigate('/products', { replace: true })}>
-              Quay về trang Sản phẩm
+            <Button type="primary" onClick={() => navigate('/dashboard', { replace: true })}>
+              Quay về Tổng quan kho
             </Button>
           }
         />

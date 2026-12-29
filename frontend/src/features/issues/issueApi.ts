@@ -71,6 +71,7 @@ export function invalidateIssueRelatedQueries(queryClient: QueryClient, issueId?
   }
   void queryClient.invalidateQueries({ queryKey: ['products'] });
   void queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+  void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 }
 
 export const issueApi = {

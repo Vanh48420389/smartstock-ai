@@ -67,6 +67,7 @@ function QuickCreateProductFormContent({
       setSubmitError(null);
       message.success(`Đã tạo nhanh sản phẩm ${created.sku} — ${created.name}`);
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onCreated(created);
     },
     onError: (error) => {
@@ -201,7 +202,7 @@ function QuickCreateProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 className="w-full tabular-nums"
               />
             </Form.Item>
@@ -218,7 +219,7 @@ function QuickCreateProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 className="w-full tabular-nums"
               />
             </Form.Item>

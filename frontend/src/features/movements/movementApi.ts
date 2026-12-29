@@ -30,6 +30,12 @@ export interface ListStockMovementsParams {
   sort?: string;
 }
 
+export interface StockAdjustmentRequest {
+  productId: number;
+  actualStock: number;
+  note: string;
+}
+
 export const movementApi = {
   async listMovements(
     params: ListStockMovementsParams = {}
@@ -47,6 +53,14 @@ export const movementApi = {
           sort: params.sort ?? 'createdAt,desc',
         },
       }
+    );
+    return unwrapResponse(response);
+  },
+
+  async adjustStock(payload: StockAdjustmentRequest): Promise<StockMovementResponse> {
+    const response = await axiosClient.post<ApiResponse<StockMovementResponse>>(
+      '/api/v1/stock-movements/adjust',
+      payload
     );
     return unwrapResponse(response);
   },
