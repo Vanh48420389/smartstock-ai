@@ -67,8 +67,8 @@ public class DashboardService {
                 (created_at AT TIME ZONE 'UTC')::DATE AS movement_date,
                 COALESCE(SUM(quantity_change) FILTER (WHERE quantity_change > 0), 0)::INTEGER AS total_in_qty,
                 COALESCE(SUM(ABS(quantity_change)) FILTER (WHERE quantity_change < 0), 0)::INTEGER AS total_out_qty,
-                COALESCE(SUM(quantity_change::NUMERIC * unit_price) FILTER (WHERE quantity_change > 0), 0.00) AS total_in_value,
-                COALESCE(SUM(ABS(quantity_change)::NUMERIC * unit_price) FILTER (WHERE quantity_change < 0), 0.00) AS total_out_value
+                COALESCE(SUM(quantity_change::NUMERIC * unit_price) FILTER (WHERE movement_type IN ('IN_RECEIPT', 'ADJUSTMENT_IN')), 0.00) AS total_in_value,
+                COALESCE(SUM(ABS(quantity_change)::NUMERIC * unit_price) FILTER (WHERE movement_type = 'OUT_ISSUE'), 0.00) AS total_out_value
             FROM stock_movements
             WHERE created_at >= ? AND created_at < ?
             GROUP BY (created_at AT TIME ZONE 'UTC')::DATE

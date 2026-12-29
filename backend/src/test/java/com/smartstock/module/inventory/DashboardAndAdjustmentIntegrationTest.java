@@ -435,6 +435,98 @@ class DashboardAndAdjustmentIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM stock_movements", Long.class)).isEqualTo(movementCount);
     }
 
+    @Test
+    void dashboardSummary_dailyValuesFilterByMovementType_noImportCostLeakInStaffTotalOutValue() {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        long supplierId = createSupplier(adminToken, "NCC-VAL-" + suffix, "NCC Movement Filter " + suffix);
+        long productId = createProduct(adminToken, "MVF-" + suffix, "SP Lọc Giá Trị " + suffix, "12345.00", "25000.00", 5);
+
+        // Inbound receipt at importPrice 12345.00 (+10 => totalInValue = 123450.00)
+        createReceipt(adminToken, supplierId, today, true, List.of(
+                Map.of("productId", productId, "quantity", 10, "unitPrice", new BigDecimal("12345.00"))
+        ));
+
+        // ADMIN manual ADJUSTMENT_OUT (-3 stored at importPrice 12345.00 = 37035.00)
+        ResponseEntity<Map<String, Object>> adjustResp = exchangeJson(
+                "/api/v1/stock-movements/adjust",
+                HttpMethod.POST,
+                Map.of(
+                        "productId", productId,
+                        "actualStock", 7,
+                        "note", "Điều chỉnh giảm kiểm kê"
+                ),
+                adminToken
+        );
+        assertThat(adjustResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        // Before any OUT_ISSUE: STAFF sees totalOutQty=3, totalOutValue=0.00 (no importPrice leak), totalInValue=null
+        ResponseEntity<Map<String, Object>> staffBeforeIssueResp = exchangeJson(
+                "/api/v1/dashboard/summary?days=7",
+                HttpMethod.GET,
+                null,
+                staffToken
+        );
+        assertThat(staffBeforeIssueResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> staffBeforePoint = asListOfMaps(
+                asMap(staffBeforeIssueResp.getBody().get("data")).get("dailyMovements")
+        ).get(6);
+        assertThat(staffBeforePoint.get("date")).isEqualTo(today.toString());
+        assertThat(((Number) staffBeforePoint.get("totalInQty")).intValue()).isEqualTo(10);
+        assertThat(((Number) staffBeforePoint.get("totalOutQty")).intValue()).isEqualTo(3);
+        assertThat(staffBeforePoint.get("totalInValue")).isNull();
+        assertThat(new BigDecimal(String.valueOf(staffBeforePoint.get("totalOutValue"))))
+                .isEqualByComparingTo("0.00");
+
+        // Create OUT_ISSUE (2 @ sellPrice 25000.00 = 50000.00) then ADMIN cancels it (CANCEL_ISSUE +2 @ 25000.00)
+        long issueId = createIssue(staffToken, today, List.of(
+                Map.of("productId", productId, "quantity", 2, "unitPrice", new BigDecimal("25000.00"))
+        ));
+        ResponseEntity<Map<String, Object>> cancelResp = exchangeJson(
+                "/api/v1/stock-issues/" + issueId + "/cancel",
+                HttpMethod.POST,
+                Map.of("reason", "Khách đổi ý"),
+                adminToken
+        );
+        assertThat(cancelResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // ADMIN: totalInValue excludes CANCEL_ISSUE (sellPrice); totalOutValue excludes ADJUSTMENT_OUT (importPrice)
+        ResponseEntity<Map<String, Object>> adminResp = exchangeJson(
+                "/api/v1/dashboard/summary?days=7",
+                HttpMethod.GET,
+                null,
+                adminToken
+        );
+        assertThat(adminResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> adminPoint = asListOfMaps(
+                asMap(adminResp.getBody().get("data")).get("dailyMovements")
+        ).get(6);
+        assertThat(((Number) adminPoint.get("totalInQty")).intValue()).isEqualTo(12);
+        assertThat(((Number) adminPoint.get("totalOutQty")).intValue()).isEqualTo(5);
+        assertThat(new BigDecimal(String.valueOf(adminPoint.get("totalInValue"))))
+                .isEqualByComparingTo("123450.00");
+        assertThat(new BigDecimal(String.valueOf(adminPoint.get("totalOutValue"))))
+                .isEqualByComparingTo("50000.00");
+
+        // STAFF: totalInValue is null; totalOutValue is strictly OUT_ISSUE (50000.00), never ADJUSTMENT_OUT cost
+        ResponseEntity<Map<String, Object>> staffAfterResp = exchangeJson(
+                "/api/v1/dashboard/summary?days=7",
+                HttpMethod.GET,
+                null,
+                staffToken
+        );
+        assertThat(staffAfterResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> staffAfterPoint = asListOfMaps(
+                asMap(staffAfterResp.getBody().get("data")).get("dailyMovements")
+        ).get(6);
+        assertThat(staffAfterPoint.get("totalInValue")).isNull();
+        assertThat(new BigDecimal(String.valueOf(staffAfterPoint.get("totalOutValue"))))
+                .isEqualByComparingTo("50000.00");
+    }
+
     private String loginAccessToken(String username, String password) {
         ResponseEntity<Map<String, Object>> loginResp = exchangeJson(
                 "/api/v1/auth/login",
