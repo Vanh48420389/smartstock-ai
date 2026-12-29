@@ -65,8 +65,8 @@ function MovementTooltip({ active, payload, showInboundCost }: MovementTooltipPr
   }
 
   return (
-    <div className="min-w-[210px] rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-md">
-      <div className="mb-2 border-b border-slate-100 pb-1.5 font-semibold text-slate-900">
+    <div className="min-w-[210px] rounded-lg border border-solid border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-md">
+      <div className="mb-2 border-0 border-b border-solid border-slate-100 pb-1.5 font-semibold text-slate-900">
         Ngày {formatDate(datum.date)}
       </div>
       <div className="space-y-1.5">
@@ -88,7 +88,7 @@ function MovementTooltip({ active, payload, showInboundCost }: MovementTooltipPr
             {formatNumber(datum.totalOutQty)} đv
           </span>
         </div>
-        <div className="mt-1.5 space-y-1 border-t border-slate-100 pt-1.5">
+        <div className="mt-1.5 space-y-1 border-0 border-t border-solid border-slate-100 pt-1.5">
           {showInboundCost && datum.totalInValue !== null ? (
             <div className="flex items-center justify-between gap-4 text-slate-500">
               <span>Giá trị nhập</span>
@@ -131,7 +131,7 @@ function KpiCard({
   onClick,
 }: KpiCardProps) {
   const interactiveClasses = onClick
-    ? 'cursor-pointer transition-all hover:border-brand-accent hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40'
+    ? 'cursor-pointer transition-all hover:border-brand-teal hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40'
     : '';
 
   const content = (
@@ -158,7 +158,7 @@ function KpiCard({
       <button
         type="button"
         onClick={onClick}
-        className={`w-full rounded-xl border bg-white p-5 text-left shadow-xs ${accentBorderClassName} ${interactiveClasses}`}
+        className={`w-full rounded-xl border border-solid bg-white p-5 text-left shadow-xs ${accentBorderClassName} ${interactiveClasses}`}
       >
         {content}
       </button>
@@ -458,7 +458,7 @@ export function DashboardPage() {
                   <Empty description="Tồn kho các mặt hàng đang ở mức an toàn." />
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-solid divide-slate-100">
                   {urgentProducts.map((item) => {
                     const severity = classifyUrgentProduct(item);
                     return (

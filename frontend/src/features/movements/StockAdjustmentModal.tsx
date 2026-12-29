@@ -210,7 +210,7 @@ function StockAdjustmentFormContent({
         </Form.Item>
 
         {selectedProduct ? (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
             <span className="text-slate-600">
               Tồn hệ thống hiện tại:{' '}
               <strong className="tabular-nums text-slate-900">
