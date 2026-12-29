@@ -141,11 +141,30 @@ class InventoryIntegrationTest {
         assertThat(getCurrentStockFromDb(productId)).isZero();
         assertThat(countMovementsForProduct(productId)).isZero();
 
-        ResponseEntity<Map<String, Object>> confirmResponse = exchangeJson(
+        // STAFF cannot confirm with updateProductImportPrice=true -> 403 FORBIDDEN, receipt stays DRAFT
+        ResponseEntity<Map<String, Object>> staffConfirmPriceResp = exchangeJson(
                 "/api/v1/stock-receipts/" + receiptId + "/confirm",
                 HttpMethod.POST,
                 Map.of("updateProductImportPrice", true),
                 staffToken
+        );
+        assertThat(staffConfirmPriceResp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(staffConfirmPriceResp.getBody().get("code")).isEqualTo("FORBIDDEN");
+        assertThat(getCurrentStockFromDb(productId)).isZero();
+        BigDecimal unchangedImportPrice = jdbcTemplate.queryForObject(
+                "SELECT import_price FROM products WHERE id = ?",
+                BigDecimal.class,
+                productId
+        );
+        assertThat(unchangedImportPrice).isEqualByComparingTo("3500.00");
+
+        // ADMIN confirming with updateProductImportPrice=true succeeds and updates product import price
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        ResponseEntity<Map<String, Object>> confirmResponse = exchangeJson(
+                "/api/v1/stock-receipts/" + receiptId + "/confirm",
+                HttpMethod.POST,
+                Map.of("updateProductImportPrice", true),
+                adminToken
         );
 
         assertThat(confirmResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -748,6 +767,67 @@ class InventoryIntegrationTest {
         assertThat(issueResp.getBody()).isNotNull();
         assertThat(issueResp.getBody().get("success")).isEqualTo(false);
         assertThat(issueResp.getBody().get("code")).isEqualTo("VALIDATION_ERROR");
+    }
+
+    @Test
+    void receipt_createWithUpdateImportPrice_forbiddenForStaff_falseSucceeds() {
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        long supplierId = createSupplier(staffToken, "NCC-RBAC-IP-" + suffix, "NCC ImportPrice " + suffix);
+        long productId = createProduct(staffToken, "IP-SKU-" + suffix, "SP ImportPrice " + suffix, 4000, 6000);
+
+        // STAFF creating confirmed receipt with updateProductImportPrice=true -> 403 FORBIDDEN
+        ResponseEntity<Map<String, Object>> staffConfirmResp = exchangeJson(
+                "/api/v1/stock-receipts",
+                HttpMethod.POST,
+                Map.of(
+                        "supplierId", supplierId,
+                        "confirmImmediately", true,
+                        "updateProductImportPrice", true,
+                        "items", List.of(Map.of("productId", productId, "quantity", 5, "unitPrice", new BigDecimal("4500.00")))
+                ),
+                staffToken
+        );
+        assertThat(staffConfirmResp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(staffConfirmResp.getBody().get("code")).isEqualTo("FORBIDDEN");
+        assertThat(getCurrentStockFromDb(productId)).isZero();
+
+        // STAFF creating draft receipt with updateProductImportPrice=true -> 403 FORBIDDEN
+        ResponseEntity<Map<String, Object>> staffDraftResp = exchangeJson(
+                "/api/v1/stock-receipts",
+                HttpMethod.POST,
+                Map.of(
+                        "supplierId", supplierId,
+                        "confirmImmediately", false,
+                        "updateProductImportPrice", true,
+                        "items", List.of(Map.of("productId", productId, "quantity", 5, "unitPrice", new BigDecimal("4500.00")))
+                ),
+                staffToken
+        );
+        assertThat(staffDraftResp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(staffDraftResp.getBody().get("code")).isEqualTo("FORBIDDEN");
+
+        // STAFF creating confirmed receipt with updateProductImportPrice=false -> 201 CREATED, price unchanged
+        ResponseEntity<Map<String, Object>> staffFalseResp = exchangeJson(
+                "/api/v1/stock-receipts",
+                HttpMethod.POST,
+                Map.of(
+                        "supplierId", supplierId,
+                        "confirmImmediately", true,
+                        "updateProductImportPrice", false,
+                        "items", List.of(Map.of("productId", productId, "quantity", 5, "unitPrice", new BigDecimal("4500.00")))
+                ),
+                staffToken
+        );
+        assertThat(staffFalseResp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        createdReceiptIds.add(((Number) asMap(staffFalseResp.getBody().get("data")).get("id")).longValue());
+        assertThat(getCurrentStockFromDb(productId)).isEqualTo(5);
+        BigDecimal dbPrice = jdbcTemplate.queryForObject(
+                "SELECT import_price FROM products WHERE id = ?",
+                BigDecimal.class,
+                productId
+        );
+        assertThat(dbPrice).isEqualByComparingTo("4000.00");
     }
 
     private long createSupplier(String token, String code, String name) {

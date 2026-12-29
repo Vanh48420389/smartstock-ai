@@ -59,6 +59,23 @@ export interface ReceiptCreatePayload {
   items: ReceiptItemPayload[];
 }
 
+export interface ReceiptPrefillItem {
+  productId: number;
+  sku: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice?: number | null;
+  currentStock?: number;
+  note?: string;
+}
+
+export interface ReceiptCreateLocationState {
+  prefillItems?: ReceiptPrefillItem[];
+  note?: string;
+  sourceLabel?: string;
+}
+
 export interface ReceiptConfirmPayload {
   updateProductImportPrice?: boolean;
 }

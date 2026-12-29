@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -23,10 +23,12 @@ import {
   Switch,
   Table,
   Tag,
+  Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/app/authStore';
 import { productApi, type ProductResponse } from '@/features/products/productApi';
 import {
   QuickCreateProductModal,
@@ -35,7 +37,9 @@ import {
 import {
   invalidateReceiptRelatedQueries,
   receiptApi,
+  type ReceiptCreateLocationState,
   type ReceiptCreatePayload,
+  type ReceiptPrefillItem,
 } from '@/features/receipts/receiptApi';
 import { supplierApi, type SupplierResponse } from '@/features/suppliers/supplierApi';
 import { SupplierFormModal } from '@/features/suppliers/SupplierFormModal';
@@ -63,6 +67,16 @@ interface ReceiptHeaderFormValues {
   note?: string;
 }
 
+interface ProductPickerEntry {
+  id: number;
+  sku: string;
+  name: string;
+  unit: string;
+  currentStock: number;
+  importPrice: number;
+  barcode?: string | null;
+}
+
 function createEmptyLine(index: number): ReceiptLineDraft {
   return {
     rowKey: `line-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
@@ -73,15 +87,70 @@ function createEmptyLine(index: number): ReceiptLineDraft {
   };
 }
 
+function createInitialLinesFromPrefill(prefillItems?: ReceiptPrefillItem[]): ReceiptLineDraft[] {
+  if (!prefillItems || prefillItems.length === 0) {
+    return [createEmptyLine(0)];
+  }
+  return prefillItems.map((item, idx) => ({
+    rowKey: `prefill-${item.productId}-${idx}`,
+    productId: item.productId,
+    quantity: Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1,
+    unitPrice:
+      typeof item.unitPrice === 'number' && Number.isFinite(item.unitPrice) && item.unitPrice >= 0
+        ? item.unitPrice
+        : 0,
+    note: item.note ?? '',
+  }));
+}
+
+function createInitialProductsMapFromPrefill(
+  prefillItems?: ReceiptPrefillItem[]
+): Record<number, ProductPickerEntry> {
+  if (!prefillItems || prefillItems.length === 0) {
+    return {};
+  }
+  const map: Record<number, ProductPickerEntry> = {};
+  for (const item of prefillItems) {
+    map[item.productId] = {
+      id: item.productId,
+      sku: item.sku,
+      name: item.productName,
+      unit: item.unit,
+      currentStock: item.currentStock ?? 0,
+      importPrice:
+        typeof item.unitPrice === 'number' && Number.isFinite(item.unitPrice) && item.unitPrice >= 0
+          ? item.unitPrice
+          : 0,
+    };
+  }
+  return map;
+}
+
 export function ReceiptCreatePage() {
   const [form] = Form.useForm<ReceiptHeaderFormValues>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.isAdmin);
 
-  const [lines, setLines] = useState<ReceiptLineDraft[]>(() => [createEmptyLine(0)]);
+  const locationState = (location.state as ReceiptCreateLocationState | null) ?? null;
+  const prefillItems = useMemo(
+    () =>
+      locationState?.prefillItems && locationState.prefillItems.length > 0
+        ? locationState.prefillItems
+        : undefined,
+    [locationState?.prefillItems]
+  );
+
+  const editedPriceKeysRef = useRef<Set<string>>(new Set());
+
+  const [lines, setLines] = useState<ReceiptLineDraft[]>(() =>
+    createInitialLinesFromPrefill(prefillItems)
+  );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [lineValidationError, setLineValidationError] = useState<string | null>(null);
+  const [showPrefillBanner, setShowPrefillBanner] = useState<boolean>(Boolean(prefillItems));
 
   const [supplierSearchInput, setSupplierSearchInput] = useState('');
   const [supplierKeyword, setSupplierKeyword] = useState('');
@@ -89,7 +158,73 @@ export function ReceiptCreatePage() {
   const [productKeyword, setProductKeyword] = useState('');
 
   const [selectedSuppliersMap, setSelectedSuppliersMap] = useState<Record<number, SupplierResponse>>({});
-  const [selectedProductsMap, setSelectedProductsMap] = useState<Record<number, ProductResponse>>({});
+  const [selectedProductsMap, setSelectedProductsMap] = useState<Record<number, ProductPickerEntry>>(
+    () => createInitialProductsMapFromPrefill(prefillItems)
+  );
+
+  useEffect(() => {
+    if (!prefillItems || prefillItems.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    const uniqueProductIds = Array.from(new Set(prefillItems.map((item) => item.productId)));
+    const needsPriceByProductId = new Set(
+      prefillItems
+        .filter((item) => item.unitPrice === null || item.unitPrice === undefined)
+        .map((item) => item.productId)
+    );
+
+    void Promise.allSettled(uniqueProductIds.map((id) => productApi.getProduct(id))).then(
+      (results) => {
+        if (cancelled) {
+          return;
+        }
+        const fetchedProducts = new Map<number, ProductResponse>();
+        for (const result of results) {
+          if (result.status === 'fulfilled') {
+            fetchedProducts.set(result.value.id, result.value);
+          }
+        }
+        if (fetchedProducts.size === 0) {
+          return;
+        }
+        setSelectedProductsMap((prev) => {
+          const next = { ...prev };
+          for (const prod of fetchedProducts.values()) {
+            next[prod.id] = {
+              id: prod.id,
+              sku: prod.sku,
+              name: prod.name,
+              unit: prod.unit,
+              currentStock: prod.currentStock,
+              importPrice: prod.importPrice,
+              barcode: prod.barcode,
+            };
+          }
+          return next;
+        });
+        if (needsPriceByProductId.size > 0) {
+          setLines((prev) =>
+            prev.map((line) => {
+              if (
+                line.productId === null ||
+                !needsPriceByProductId.has(line.productId) ||
+                editedPriceKeysRef.current.has(line.rowKey)
+              ) {
+                return line;
+              }
+              const prod = fetchedProducts.get(line.productId);
+              return prod ? { ...line, unitPrice: prod.importPrice } : line;
+            })
+          );
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [prefillItems]);
 
   const [supplierModalOpen, setSupplierModalOpen] = useState(false);
   const [quickProductModalOpen, setQuickProductModalOpen] = useState(false);
@@ -160,12 +295,20 @@ export function ReceiptCreatePage() {
   }, [supplierKeyword, suppliersQuery.data?.items, supplierById]);
 
   const productById = useMemo(() => {
-    const map = new Map<number, ProductResponse>();
+    const map = new Map<number, ProductPickerEntry>();
     for (const prod of Object.values(selectedProductsMap)) {
       map.set(prod.id, prod);
     }
     for (const prod of productsQuery.data?.items ?? []) {
-      map.set(prod.id, prod);
+      map.set(prod.id, {
+        id: prod.id,
+        sku: prod.sku,
+        name: prod.name,
+        unit: prod.unit,
+        currentStock: prod.currentStock,
+        importPrice: prod.importPrice,
+        barcode: prod.barcode,
+      });
     }
     return map;
   }, [productsQuery.data?.items, selectedProductsMap]);
@@ -308,7 +451,8 @@ export function ReceiptCreatePage() {
       invoiceNumber: trimmedInvoice && trimmedInvoice.length > 0 ? trimmedInvoice : null,
       receiptDate: values.receiptDate ? values.receiptDate.format('YYYY-MM-DD') : null,
       confirmImmediately: values.confirmImmediately,
-      updateProductImportPrice: values.confirmImmediately ? values.updateProductImportPrice : false,
+      updateProductImportPrice:
+        isAdmin && values.confirmImmediately ? values.updateProductImportPrice : false,
       note: trimmedNote && trimmedNote.length > 0 ? trimmedNote : null,
       items: lines.map((line) => ({
         productId: line.productId!,
@@ -458,6 +602,7 @@ export function ReceiptCreatePage() {
           addonAfter="₫"
           value={line.unitPrice}
           onChange={(val) => {
+            editedPriceKeysRef.current.add(line.rowKey);
             setLineValidationError(null);
             setLines((prev) =>
               prev.map((item) =>
@@ -534,6 +679,18 @@ export function ReceiptCreatePage() {
         }
       />
 
+      {showPrefillBanner && prefillItems ? (
+        <Alert
+          type="info"
+          showIcon
+          closable
+          onClose={() => setShowPrefillBanner(false)}
+          className="mb-4"
+          message={`Đã điền sẵn ${prefillItems.length} mặt hàng từ ${locationState?.sourceLabel || 'Cảnh báo tồn kho AI'}`}
+          description="Vui lòng chọn nhà cung cấp và kiểm tra lại số lượng, đơn giá nhập trước khi xác nhận phiếu."
+        />
+      ) : null}
+
       {submitError ? (
         <Alert
           role="alert"
@@ -562,6 +719,7 @@ export function ReceiptCreatePage() {
           receiptDate: dayjs(),
           confirmImmediately: true,
           updateProductImportPrice: false,
+          note: locationState?.note ?? '',
         }}
         onFinish={handleFinish}
       >
@@ -675,18 +833,20 @@ export function ReceiptCreatePage() {
                   </Form.Item>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs ${
-                      confirmImmediately ? 'text-slate-700' : 'text-slate-400'
-                    }`}
-                  >
-                    Cập nhật giá nhập mới vào SP
-                  </span>
-                  <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
-                    <Switch size="small" disabled={!confirmImmediately} />
-                  </Form.Item>
-                </div>
+                <Tooltip title={!isAdmin ? 'Chỉ ADMIN mới được cập nhật giá nhập' : undefined}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-xs ${
+                        isAdmin && confirmImmediately ? 'text-slate-700' : 'text-slate-400'
+                      }`}
+                    >
+                      Cập nhật giá nhập mới vào SP
+                    </span>
+                    <Form.Item name="updateProductImportPrice" valuePropName="checked" noStyle>
+                      <Switch size="small" disabled={!isAdmin || !confirmImmediately} />
+                    </Form.Item>
+                  </div>
+                </Tooltip>
               </div>
             </Col>
           </Row>

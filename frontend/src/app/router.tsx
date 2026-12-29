@@ -1,5 +1,7 @@
 import { Button, Card, Empty, Result, Tag } from 'antd';
 import { createBrowserRouter, Navigate, useNavigate } from 'react-router-dom';
+import { LowStockAlertPage } from '@/features/ai-alerts/LowStockAlertPage';
+import { ReceiptScanPage } from '@/features/ai-scan/ReceiptScanPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { UserManagementPage } from '@/features/auth/UserManagementPage';
 import { IssueCreatePage } from '@/features/issues/IssueCreatePage';
@@ -126,25 +128,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'ai/scan',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-07"
-            title="Quét hóa đơn AI (Split-View)"
-            sprint="Sprint 2"
-            description="Tải ảnh hóa đơn để AI Vision trích xuất và kiểm duyệt đối khớp song song trước khi nhập kho."
-          />
-        ),
+        element: <ReceiptScanPage />,
       },
       {
         path: 'ai/alerts',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-08"
-            title="Cảnh báo tồn kho AI"
-            sprint="Sprint 2"
-            description="Tổng hợp tốc độ bán 30 ngày, giải thích nguyên nhân sắp hết hàng và gợi ý đặt nhập."
-          />
-        ),
+        element: <LowStockAlertPage />,
       },
       {
         path: 'users',

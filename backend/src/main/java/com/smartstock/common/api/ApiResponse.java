@@ -53,4 +53,16 @@ public record ApiResponse<T>(
     public static <T> ApiResponse<T> error(String code, String message) {
         return error(code, message, List.of());
     }
+
+    public static <T> ApiResponse<T> errorWithData(String code, String message, T data) {
+        return new ApiResponse<>(
+                false,
+                code,
+                message,
+                data,
+                null,
+                OffsetDateTime.now(),
+                MDC.get(TRACE_ID_MDC_KEY)
+        );
+    }
 }

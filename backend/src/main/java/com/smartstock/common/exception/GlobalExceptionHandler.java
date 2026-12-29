@@ -29,8 +29,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,6 +42,16 @@ import java.util.Set;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(AiInvalidDocumentException.class)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleAiInvalidDocument(AiInvalidDocumentException ex) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("scanLogId", ex.getScanLogId());
+        payload.put("status", ex.getScanStatus());
+        return ResponseEntity
+                .status(ErrorCode.AI_INVALID_DOCUMENT.getHttpStatus())
+                .body(ApiResponse.errorWithData(ErrorCode.AI_INVALID_DOCUMENT.getCode(), ex.getMessage(), payload));
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException ex) {
