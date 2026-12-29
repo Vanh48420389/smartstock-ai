@@ -1,0 +1,150 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Layer 1: Primitive Design Tokens
+   ========================================================================== */
+:root {
+  /* Neutrals */
+  --ss-slate-950: #0b1324;
+  --ss-slate-900: #0f172a;
+  --ss-slate-800: #1e293b;
+  --ss-slate-700: #334155;
+  --ss-slate-600: #475569;
+  --ss-slate-500: #64748b;
+  --ss-slate-400: #94a3b8;
+  --ss-slate-300: #cbd5e1;
+  --ss-slate-200: #e2e8f0;
+  --ss-slate-100: #f1f5f9;
+  --ss-slate-50: #f8fafc;
+  --ss-white: #ffffff;
+
+  /* Brand & Accents */
+  --ss-navy-800: #162c49;
+  --ss-navy-700: #1e3a5f;
+  --ss-navy-600: #274c7d;
+  --ss-navy-100: #e8eff7;
+  --ss-teal-600: #0d9488;
+  --ss-teal-500: #14b8a6;
+  --ss-teal-100: #ccfbf1;
+
+  /* Status */
+  --ss-emerald-600: #059669;
+  --ss-emerald-100: #d1fae5;
+  --ss-amber-600: #d97706;
+  --ss-amber-100: #fef3c7;
+  --ss-red-600: #dc2626;
+  --ss-red-100: #fee2e2;
+
+  /* Typography */
+  --ss-font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  --ss-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Spacing Scale (4px rhythm) */
+  --ss-space-1: 0.25rem;
+  --ss-space-2: 0.5rem;
+  --ss-space-3: 0.75rem;
+  --ss-space-4: 1rem;
+  --ss-space-5: 1.25rem;
+  --ss-space-6: 1.5rem;
+  --ss-space-8: 2rem;
+
+  /* Radii & Shadows */
+  --ss-radius-sm: 6px;
+  --ss-radius-md: 8px;
+  --ss-radius-lg: 12px;
+  --ss-shadow-xs: 0 1px 2px rgb(15 23 42 / 0.04);
+  --ss-shadow-sm: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+  --ss-shadow-md: 0 8px 24px -4px rgb(15 23 42 / 0.08);
+}
+
+/* ==========================================================================
+   Layer 2: Semantic Design Tokens
+   ========================================================================== */
+:root {
+  --ss-color-primary: var(--ss-navy-700);
+  --ss-color-primary-hover: var(--ss-navy-600);
+  --ss-color-primary-soft: var(--ss-navy-100);
+  --ss-color-accent: var(--ss-teal-600);
+  --ss-color-accent-soft: var(--ss-teal-100);
+
+  --ss-color-success: var(--ss-emerald-600);
+  --ss-color-success-soft: var(--ss-emerald-100);
+  --ss-color-warning: var(--ss-amber-600);
+  --ss-color-warning-soft: var(--ss-amber-100);
+  --ss-color-danger: var(--ss-red-600);
+  --ss-color-danger-soft: var(--ss-red-100);
+
+  --ss-color-bg-canvas: var(--ss-slate-50);
+  --ss-color-bg-surface: var(--ss-white);
+  --ss-color-bg-muted: var(--ss-slate-100);
+
+  --ss-color-text-primary: var(--ss-slate-900);
+  --ss-color-text-secondary: var(--ss-slate-600);
+  --ss-color-text-muted: var(--ss-slate-500);
+  --ss-color-border: var(--ss-slate-200);
+  --ss-color-border-subtle: var(--ss-slate-100);
+}
+
+/* ==========================================================================
+   Layer 3: Component Tokens
+   ========================================================================== */
+:root {
+  --ss-sider-bg: var(--ss-slate-900);
+  --ss-sider-bg-deep: var(--ss-slate-950);
+  --ss-sider-border: var(--ss-slate-800);
+  --ss-header-bg: var(--ss-white);
+  --ss-header-height: 60px;
+
+  --ss-card-bg: var(--ss-color-bg-surface);
+  --ss-card-border: var(--ss-color-border);
+  --ss-card-radius: var(--ss-radius-lg);
+  --ss-card-shadow: var(--ss-shadow-xs);
+
+  --ss-table-header-bg: var(--ss-slate-100);
+  --ss-auth-hero-bg: var(--ss-slate-900);
+}
+
+/* ==========================================================================
+   Base & Utility Styles (Ant Design 5 safe — preflight disabled)
+   ========================================================================== */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ss-font-sans);
+  background-color: var(--ss-color-bg-canvas);
+  color: var(--ss-color-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-code {
+  font-family: var(--ss-font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ss-color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
