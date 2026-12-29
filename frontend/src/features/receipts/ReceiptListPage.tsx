@@ -75,15 +75,13 @@ export function ReceiptListPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = searchInput.trim();
-      setKeyword((prev) => {
-        if (prev !== trimmed) {
-          setPage(0);
-        }
-        return trimmed;
-      });
+      if (trimmed !== keyword) {
+        setKeyword(trimmed);
+        setPage(0);
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, keyword]);
 
   const fromDate = dateRange?.[0]?.format('YYYY-MM-DD');
   const toDate = dateRange?.[1]?.format('YYYY-MM-DD');

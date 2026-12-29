@@ -429,7 +429,7 @@ export function IssueCreatePage() {
         <InputNumber<number>
           min={0}
           max={9999999999999.99}
-          addonAfter="₫"
+          suffix="₫"
           value={line.unitPrice}
           onChange={(val) => {
             setLineValidationError(null);

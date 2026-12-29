@@ -201,7 +201,7 @@ function QuickCreateProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 className="w-full tabular-nums"
               />
             </Form.Item>
@@ -218,7 +218,7 @@ function QuickCreateProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 className="w-full tabular-nums"
               />
             </Form.Item>

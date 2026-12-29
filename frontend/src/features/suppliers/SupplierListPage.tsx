@@ -49,15 +49,13 @@ export function SupplierListPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = searchInput.trim();
-      setKeyword((prev) => {
-        if (prev !== trimmed) {
-          setPage(0);
-        }
-        return trimmed;
-      });
+      if (trimmed !== keyword) {
+        setKeyword(trimmed);
+        setPage(0);
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, keyword]);
 
   const suppliersQuery = useQuery({
     queryKey: ['suppliers', { keyword, includeInactive: isAdmin ? includeInactive : false, page, size, sort }],

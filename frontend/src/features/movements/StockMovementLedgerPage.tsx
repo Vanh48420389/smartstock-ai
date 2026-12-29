@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ReloadOutlined } from '@ant-design/icons';
+import { EditOutlined, ReloadOutlined } from '@ant-design/icons';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -7,13 +7,16 @@ import {
   Card,
   DatePicker,
   Select,
+  Space,
   Table,
   Tag,
 } from 'antd';
 import type { TableProps } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { useAuthStore } from '@/app/authStore';
 import { IssueDetailDrawer } from '@/features/issues/IssueDetailDrawer';
 import { movementApi, type StockMovementResponse } from '@/features/movements/movementApi';
+import { StockAdjustmentModal } from '@/features/movements/StockAdjustmentModal';
 import { productApi, type ProductResponse } from '@/features/products/productApi';
 import { ReceiptDetailDrawer } from '@/features/receipts/ReceiptDetailDrawer';
 import {
@@ -47,6 +50,9 @@ export function StockMovementLedgerPage() {
 
   const [inspectReceiptId, setInspectReceiptId] = useState<number | null>(null);
   const [inspectIssueId, setInspectIssueId] = useState<number | null>(null);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+
+  const isAdmin = useAuthStore((state) => state.isAdmin);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -285,13 +291,24 @@ export function StockMovementLedgerPage() {
           </Tag>
         }
         extra={
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => void movementsQuery.refetch()}
-            loading={movementsQuery.isFetching}
-          >
-            Làm mới
-          </Button>
+          <Space wrap>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => void movementsQuery.refetch()}
+              loading={movementsQuery.isFetching}
+            >
+              Làm mới
+            </Button>
+            {isAdmin ? (
+              <Button
+                type="primary"
+                icon={<EditOutlined />}
+                onClick={() => setAdjustModalOpen(true)}
+              >
+                Điều chỉnh kiểm kê
+              </Button>
+            ) : null}
+          </Space>
         }
       />
 
@@ -421,6 +438,13 @@ export function StockMovementLedgerPage() {
         open={inspectIssueId !== null}
         onClose={() => setInspectIssueId(null)}
       />
+
+      {isAdmin ? (
+        <StockAdjustmentModal
+          open={adjustModalOpen}
+          onCancel={() => setAdjustModalOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -55,28 +55,24 @@ export function ProductListPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = searchInput.trim();
-      setKeyword((prev) => {
-        if (prev !== trimmed) {
-          setPage(0);
-        }
-        return trimmed;
-      });
+      if (trimmed !== keyword) {
+        setKeyword(trimmed);
+        setPage(0);
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, keyword]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = categoryInput.trim();
-      setCategory((prev) => {
-        if (prev !== trimmed) {
-          setPage(0);
-        }
-        return trimmed;
-      });
+      if (trimmed !== category) {
+        setCategory(trimmed);
+        setPage(0);
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [categoryInput]);
+  }, [categoryInput, category]);
 
   const productsQuery = useQuery({
     queryKey: [

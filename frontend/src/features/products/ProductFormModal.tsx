@@ -264,7 +264,7 @@ function ProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 disabled={lockRestrictedFields}
                 className="w-full tabular-nums"
               />
@@ -282,7 +282,7 @@ function ProductFormContent({
               <InputNumber<number>
                 min={0}
                 max={9999999999999.99}
-                addonAfter="₫"
+                suffix="₫"
                 disabled={lockRestrictedFields}
                 className="w-full tabular-nums"
               />

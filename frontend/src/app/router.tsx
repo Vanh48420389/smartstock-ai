@@ -1,9 +1,10 @@
-import { Button, Card, Empty, Result, Tag } from 'antd';
+import { Button, Result } from 'antd';
 import { createBrowserRouter, Navigate, useNavigate } from 'react-router-dom';
 import { LowStockAlertPage } from '@/features/ai-alerts/LowStockAlertPage';
 import { ReceiptScanPage } from '@/features/ai-scan/ReceiptScanPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { UserManagementPage } from '@/features/auth/UserManagementPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { IssueCreatePage } from '@/features/issues/IssueCreatePage';
 import { IssueListPage } from '@/features/issues/IssueListPage';
 import { StockMovementLedgerPage } from '@/features/movements/StockMovementLedgerPage';
@@ -12,44 +13,7 @@ import { ReceiptCreatePage } from '@/features/receipts/ReceiptCreatePage';
 import { ReceiptListPage } from '@/features/receipts/ReceiptListPage';
 import { SupplierListPage } from '@/features/suppliers/SupplierListPage';
 import { MainLayout } from '@/shared/components/MainLayout';
-import { PageHeader } from '@/shared/components/PageHeader';
 import { ProtectedRoute } from '@/shared/components/ProtectedRoute';
-
-interface ModulePlaceholderProps {
-  screenId: string;
-  title: string;
-  sprint: string;
-  description: string;
-}
-
-function ModulePlaceholderPage({ screenId, title, sprint, description }: ModulePlaceholderProps) {
-  return (
-    <div>
-      <PageHeader
-        title={title}
-        subtitle={description}
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            {screenId}
-          </Tag>
-        }
-      />
-      <Card className="border-slate-200 shadow-xs">
-        <Empty
-          description={
-            <div className="space-y-1 text-slate-600">
-              <div className="font-medium text-slate-800">Phân hệ {title}</div>
-              <div className="text-sm">
-                Đã sẵn sàng khung định tuyến & API client. Giao diện chi tiết được triển khai ở{' '}
-                <span className="font-semibold text-brand-navy">{sprint}</span>.
-              </div>
-            </div>
-          }
-        />
-      </Card>
-    </div>
-  );
-}
 
 function NotFoundPage() {
   const navigate = useNavigate();
@@ -70,82 +34,86 @@ function NotFoundPage() {
   );
 }
 
-export const router = createBrowserRouter([
+export const router = createBrowserRouter(
+  [
+    {
+      path: '/login',
+      element: <LoginPage />,
+    },
+    {
+      path: '/',
+      element: (
+        <ProtectedRoute>
+          <MainLayout />
+        </ProtectedRoute>
+      ),
+      children: [
+        {
+          index: true,
+          element: <Navigate to="/dashboard" replace />,
+        },
+        {
+          path: 'dashboard',
+          element: <DashboardPage />,
+        },
+        {
+          path: 'products',
+          element: <ProductListPage />,
+        },
+        {
+          path: 'suppliers',
+          element: <SupplierListPage />,
+        },
+        {
+          path: 'receipts',
+          element: <ReceiptListPage />,
+        },
+        {
+          path: 'receipts/new',
+          element: <ReceiptCreatePage />,
+        },
+        {
+          path: 'issues',
+          element: <IssueListPage />,
+        },
+        {
+          path: 'issues/new',
+          element: <IssueCreatePage />,
+        },
+        {
+          path: 'movements',
+          element: <StockMovementLedgerPage />,
+        },
+        {
+          path: 'ai/scan',
+          element: <ReceiptScanPage />,
+        },
+        {
+          path: 'ai/alerts',
+          element: <LowStockAlertPage />,
+        },
+        {
+          path: 'users',
+          element: (
+            <ProtectedRoute requiredRole="ADMIN">
+              <UserManagementPage />
+            </ProtectedRoute>
+          ),
+        },
+      ],
+    },
+    {
+      path: '*',
+      element: <NotFoundPage />,
+    },
+  ],
   {
-    path: '/login',
-    element: <LoginPage />,
-  },
-  {
-    path: '/',
-    element: (
-      <ProtectedRoute>
-        <MainLayout />
-      </ProtectedRoute>
-    ),
-    children: [
-      {
-        index: true,
-        element: <Navigate to="/products" replace />,
-      },
-      {
-        path: 'dashboard',
-        element: (
-          <ModulePlaceholderPage
-            screenId="SCR-02"
-            title="Tổng quan kho"
-            sprint="Sprint 3"
-            description="Thống kê KPI tồn kho theo phân quyền, biểu đồ nhập xuất 7–30 ngày và top mặt hàng sắp hết."
-          />
-        ),
-      },
-      {
-        path: 'products',
-        element: <ProductListPage />,
-      },
-      {
-        path: 'suppliers',
-        element: <SupplierListPage />,
-      },
-      {
-        path: 'receipts',
-        element: <ReceiptListPage />,
-      },
-      {
-        path: 'receipts/new',
-        element: <ReceiptCreatePage />,
-      },
-      {
-        path: 'issues',
-        element: <IssueListPage />,
-      },
-      {
-        path: 'issues/new',
-        element: <IssueCreatePage />,
-      },
-      {
-        path: 'movements',
-        element: <StockMovementLedgerPage />,
-      },
-      {
-        path: 'ai/scan',
-        element: <ReceiptScanPage />,
-      },
-      {
-        path: 'ai/alerts',
-        element: <LowStockAlertPage />,
-      },
-      {
-        path: 'users',
-        element: (
-          <ProtectedRoute requiredRole="ADMIN">
-            <UserManagementPage />
-          </ProtectedRoute>
-        ),
-      },
-    ],
-  },
-  {
-    path: '*',
-    element: <NotFoundPage />,
-  },
-]);
+    future: {
+      v7_relativeSplatPath: true,
+      v7_fetcherPersist: true,
+      v7_normalizeFormMethod: true,
+      v7_partialHydration: true,
+      v7_skipActionErrorRevalidation: true,
+    },
+  }
+);
