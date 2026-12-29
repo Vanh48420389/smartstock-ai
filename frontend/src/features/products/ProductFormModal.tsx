@@ -108,6 +108,7 @@ function ProductFormContent({
       );
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product', saved.id] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onSaved?.(saved);
       onCancel();
     },

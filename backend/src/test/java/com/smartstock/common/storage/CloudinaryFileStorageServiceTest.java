@@ -207,6 +207,159 @@ class CloudinaryFileStorageServiceTest {
     }
 
     @Test
+    void constructor_failsFastWhenCredentialsMissingOrInvalid() {
+        StorageProperties missingCloudName = new StorageProperties(
+                "CLOUDINARY",
+                "./uploads",
+                new StorageProperties.Cloudinary("   ", API_KEY, API_SECRET, FOLDER)
+        );
+        StorageProperties missingApiKey = new StorageProperties(
+                "CLOUDINARY",
+                "./uploads",
+                new StorageProperties.Cloudinary(CLOUD_NAME, "", API_SECRET, FOLDER)
+        );
+        StorageProperties missingApiSecret = new StorageProperties(
+                "CLOUDINARY",
+                "./uploads",
+                new StorageProperties.Cloudinary(CLOUD_NAME, API_KEY, null, FOLDER)
+        );
+        StorageProperties invalidCloudName = new StorageProperties(
+                "CLOUDINARY",
+                "./uploads",
+                new StorageProperties.Cloudinary("bad/cloud..name", API_KEY, API_SECRET, FOLDER)
+        );
+
+        RestClient client = RestClient.builder().build();
+        assertThatThrownBy(() -> new CloudinaryFileStorageService(missingCloudName, client, objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CLOUDINARY_CLOUD_NAME");
+        assertThatThrownBy(() -> new CloudinaryFileStorageService(missingApiKey, client, objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CLOUDINARY_API_KEY");
+        assertThatThrownBy(() -> new CloudinaryFileStorageService(missingApiSecret, client, objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CLOUDINARY_API_SECRET");
+        assertThatThrownBy(() -> new CloudinaryFileStorageService(invalidCloudName, client, objectMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CLOUDINARY_CLOUD_NAME");
+    }
+
+    @Test
+    void storeAndLoad_matchMixedCaseCloudNameCaseInsensitively() {
+        String mixedCloudName = "MyShop";
+        String lowerCloudName = "myshop";
+        StorageProperties mixedProps = new StorageProperties(
+                "CLOUDINARY",
+                "./uploads",
+                new StorageProperties.Cloudinary(mixedCloudName, API_KEY, API_SECRET, FOLDER)
+        );
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CloudinaryFileStorageService service = new CloudinaryFileStorageService(mixedProps, builder.build(), objectMapper);
+
+        byte[] imageBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        String returnedPublicId = FOLDER + "/mixed-case-1";
+        String lowerDeliveryUrl = "https://res.cloudinary.com/" + lowerCloudName + "/image/upload/v1730000000/" + returnedPublicId + ".jpg";
+
+        server.expect(requestTo("https://api.cloudinary.com/v1_1/" + mixedCloudName + "/image/upload"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"public_id\":\"" + returnedPublicId + "\",\"secure_url\":\"" + lowerDeliveryUrl + "\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+        server.expect(requestTo(lowerDeliveryUrl))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(imageBytes, MediaType.IMAGE_JPEG));
+
+        String storageKey = service.store(imageBytes, "jpg");
+        assertThat(storageKey).isEqualTo("cloudinary:" + returnedPublicId + "|" + lowerDeliveryUrl);
+        assertThat(service.load(storageKey)).isEqualTo(imageBytes);
+        server.verify();
+
+        server.reset();
+        assertThatThrownBy(() -> service.load("cloudinary:x|https://res.cloudinary.com/other-shop/image/upload/a.jpg"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_FILE_FORMAT);
+        server.verify();
+    }
+
+    @Test
+    void store_attemptsBestEffortDestroyWhenPostUploadSecureUrlInvalid() {
+        byte[] imageBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        String returnedPublicId = FOLDER + "/orphan-1";
+        String invalidUrl = "https://evil.com/" + CLOUD_NAME + "/image/upload/" + returnedPublicId + ".jpg";
+
+        mockServer.expect(requestTo(UPLOAD_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"public_id\":\"" + returnedPublicId + "\",\"secure_url\":\"" + invalidUrl + "\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+        mockServer.expect(requestTo(DESTROY_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(request -> {
+                    MockClientHttpRequest mockRequest = (MockClientHttpRequest) request;
+                    Map<String, String> params = parseFormUrlEncoded(mockRequest.getBodyAsString(StandardCharsets.UTF_8));
+                    assertThat(params.get("public_id")).isEqualTo(returnedPublicId);
+                    assertThat(params.get("api_key")).isEqualTo(API_KEY);
+                })
+                .andRespond(withSuccess("{\"result\":\"ok\"}", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> storageService.store(imageBytes, "jpg"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_FILE_FORMAT);
+
+        mockServer.verify();
+    }
+
+    @Test
+    void store_preservesValidationErrorWhenOrphanCleanupFails() {
+        byte[] imageBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        String returnedPublicId = FOLDER + "/orphan-2";
+        String invalidUrl = "https://evil.com/" + CLOUD_NAME + "/image/upload/" + returnedPublicId + ".jpg";
+
+        mockServer.expect(requestTo(UPLOAD_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"public_id\":\"" + returnedPublicId + "\",\"secure_url\":\"" + invalidUrl + "\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+        mockServer.expect(requestTo(DESTROY_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        assertThatThrownBy(() -> storageService.store(imageBytes, "jpg"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_FILE_FORMAT);
+
+        mockServer.verify();
+    }
+
+    @Test
+    void store_skipsOrphanCleanupWhenReturnedPublicIdIsUnsafe() {
+        byte[] imageBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        String unsafePublicId = "../escape/id";
+        String invalidUrl = "https://evil.com/" + CLOUD_NAME + "/image/upload/bad.jpg";
+
+        mockServer.expect(requestTo(UPLOAD_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(
+                        "{\"public_id\":\"" + unsafePublicId + "\",\"secure_url\":\"" + invalidUrl + "\"}",
+                        MediaType.APPLICATION_JSON
+                ));
+
+        assertThatThrownBy(() -> storageService.store(imageBytes, "jpg"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_FILE_FORMAT);
+
+        mockServer.verify();
+    }
+
+    @Test
     void storageProperties_toStringRedactsCloudinaryApiSecret() {
         String rendered = properties.toString();
 

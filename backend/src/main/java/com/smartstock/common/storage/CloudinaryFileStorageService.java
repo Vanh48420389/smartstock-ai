@@ -7,13 +7,10 @@ import com.smartstock.common.exception.BusinessException;
 import com.smartstock.common.exception.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
@@ -41,8 +38,6 @@ import java.util.stream.Collectors;
  * Cloudinary REST API implementation of {@link FileStorageService} using pure Spring {@link RestClient}
  * with signed SHA-1 uploads/deletions and strict SSRF host/path validation on downloads.
  */
-@Service
-@ConditionalOnProperty(name = "app.storage.provider", havingValue = "CLOUDINARY")
 public class CloudinaryFileStorageService implements FileStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(CloudinaryFileStorageService.class);
@@ -60,7 +55,6 @@ public class CloudinaryFileStorageService implements FileStorageService {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
-    @Autowired
     public CloudinaryFileStorageService(StorageProperties storageProperties, ObjectMapper objectMapper) {
         this(storageProperties, createRestClient(), objectMapper);
     }
@@ -73,6 +67,7 @@ public class CloudinaryFileStorageService implements FileStorageService {
         this.cloudinary = storageProperties.cloudinary();
         this.restClient = restClient;
         this.objectMapper = objectMapper;
+        requireConfiguredCredentials();
     }
 
     private static RestClient createRestClient() {
@@ -159,20 +154,27 @@ public class CloudinaryFileStorageService implements FileStorageService {
             throw new UncheckedIOException("Phản hồi Cloudinary không hợp lệ", new IOException(ex));
         }
 
-        String secureUrl = root.path("secure_url").asText("").trim();
-        validateCloudinaryUrl(secureUrl, cloudinary.cloudName());
-
         String defaultPublicId = folder.isEmpty() ? fileId : folder + "/" + fileId;
         String publicId = root.path("public_id").asText("").trim();
         if (publicId.isEmpty()) {
             publicId = defaultPublicId;
         }
+
+        String secureUrl = root.path("secure_url").asText("").trim();
+        try {
+            validateCloudinaryUrl(secureUrl, cloudinary.cloudName());
+        } catch (RuntimeException ex) {
+            cleanupUploadedAssetBestEffort(publicId);
+            throw ex;
+        }
+
         if (!isSafePublicId(publicId)) {
             throw new BusinessException(ErrorCode.INVALID_FILE_FORMAT, "Mã định danh Cloudinary trả về không hợp lệ");
         }
 
         String storageRef = STORAGE_PREFIX + publicId + "|" + secureUrl;
         if (storageRef.length() > MAX_STORAGE_PATH_LENGTH) {
+            cleanupUploadedAssetBestEffort(publicId);
             throw new UncheckedIOException(
                     "Đường dẫn lưu trữ Cloudinary vượt quá giới hạn cho phép",
                     new IOException("Storage reference exceeds " + MAX_STORAGE_PATH_LENGTH + " chars")
@@ -215,8 +217,22 @@ public class CloudinaryFileStorageService implements FileStorageService {
     public void deleteIfExists(String storagePath) {
         requireConfiguredCredentials();
         CloudinaryRef ref = parseStorageRef(storagePath);
-        String publicId = ref.publicId();
+        destroyAsset(ref.publicId());
+    }
 
+    private void cleanupUploadedAssetBestEffort(String publicId) {
+        if (!isSafePublicId(publicId)) {
+            log.warn("Skipping Cloudinary orphan cleanup for unsafe public_id");
+            return;
+        }
+        try {
+            destroyAsset(publicId);
+        } catch (RuntimeException ex) {
+            log.warn("Failed best-effort Cloudinary orphan cleanup for '{}': {}", publicId, ex.getClass().getSimpleName());
+        }
+    }
+
+    private void destroyAsset(String publicId) {
         String timestamp = String.valueOf(Instant.now().getEpochSecond());
         Map<String, String> signedParams = new TreeMap<>();
         signedParams.put("public_id", publicId);
@@ -304,8 +320,8 @@ public class CloudinaryFileStorageService implements FileStorageService {
         }
 
         String lowerPath = rawPath.toLowerCase(Locale.ROOT);
-        String expectedPrefix = "/" + expectedCloudName + "/";
-        if (!rawPath.startsWith(expectedPrefix)
+        String expectedPrefix = "/" + expectedCloudName.toLowerCase(Locale.ROOT) + "/";
+        if (!lowerPath.startsWith(expectedPrefix)
                 || rawPath.contains("..")
                 || rawPath.contains("\\")
                 || lowerPath.contains("%2e")

@@ -140,6 +140,7 @@ export function invalidateAiScanRelatedQueries(
     void queryClient.invalidateQueries({ queryKey: ['stock-receipts'] });
     void queryClient.invalidateQueries({ queryKey: ['products'] });
     void queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   }
 }
 

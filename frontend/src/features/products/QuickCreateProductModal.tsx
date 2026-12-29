@@ -67,6 +67,7 @@ function QuickCreateProductFormContent({
       setSubmitError(null);
       message.success(`Đã tạo nhanh sản phẩm ${created.sku} — ${created.name}`);
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onCreated(created);
     },
     onError: (error) => {

@@ -53,7 +53,7 @@ export function LoginPage() {
   const targetRoute =
     rawFrom && rawFrom !== '/login'
       ? `${rawFrom}${locationState?.from?.search ?? ''}`
-      : '/products';
+      : '/dashboard';
 
   const loginMutation = useMutation({
     mutationFn: authApi.login,

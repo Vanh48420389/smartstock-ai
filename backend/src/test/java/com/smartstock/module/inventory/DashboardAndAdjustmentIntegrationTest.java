@@ -188,14 +188,14 @@ class DashboardAndAdjustmentIntegrationTest {
         assertThat(new BigDecimal(String.valueOf(todayPoint.get("totalOutValue"))))
                 .isEqualByComparingTo("75000.00");
 
-        // Top urgent products ordered: out-of-stock (p3) first, then lowest (currentStock - minThreshold) (p2=-4, p1=+5)
+        // Top urgent products exclude healthy p1 (stock 15, min 10, sold_7d 5 => 21 days left);
+        // only out-of-stock (p3) first, then low-stock (p2) remain.
         List<Map<String, Object>> urgent = asListOfMaps(adminData.get("topUrgentProducts"));
-        assertThat(urgent).hasSize(3);
+        assertThat(urgent).hasSize(2);
         assertThat(((Number) urgent.get(0).get("productId")).longValue()).isEqualTo(p3);
         assertThat(((Number) urgent.get(1).get("productId")).longValue()).isEqualTo(p2);
-        assertThat(((Number) urgent.get(2).get("productId")).longValue()).isEqualTo(p1);
-        assertThat(((Number) urgent.get(2).get("soldLast7d")).intValue()).isEqualTo(5);
-        assertThat(((Number) urgent.get(2).get("soldLast30d")).intValue()).isEqualTo(5);
+        assertThat(((Number) urgent.get(1).get("soldLast7d")).intValue()).isZero();
+        assertThat(((Number) urgent.get(1).get("soldLast30d")).intValue()).isZero();
 
         // STAFF gets 200 with null cost values everywhere
         ResponseEntity<Map<String, Object>> staffResp = exchangeJson(
@@ -217,6 +217,80 @@ class DashboardAndAdjustmentIntegrationTest {
         }
         assertThat(new BigDecimal(String.valueOf(staffDaily.get(13).get("totalOutValue"))))
                 .isEqualByComparingTo("75000.00");
+    }
+
+    @Test
+    void dashboardSummary_topUrgentProductsFiltersHealthyAndOrdersOutOfStockLowStockAndEarlyWarning() {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        long supplierId = createSupplier(adminToken, "NCC-URG-" + suffix, "NCC Urgent " + suffix);
+        long outOfStock = createProduct(adminToken, "URG-OUT-" + suffix, "Hết hàng " + suffix, "5000.00", "8000.00", 5);
+        long lowStock = createProduct(adminToken, "URG-LOW-" + suffix, "Sắp hết " + suffix, "5000.00", "8000.00", 10);
+        long earlyWarningFast = createProduct(adminToken, "URG-EW1-" + suffix, "Cảnh báo nhanh " + suffix, "5000.00", "8000.00", 10);
+        long earlyWarningSlow = createProduct(adminToken, "URG-EW2-" + suffix, "Cảnh báo chậm " + suffix, "5000.00", "8000.00", 10);
+        long healthyNoSales = createProduct(adminToken, "URG-OK1-" + suffix, "An toàn 0 bán " + suffix, "5000.00", "8000.00", 10);
+        long healthyLowSales = createProduct(adminToken, "URG-OK2-" + suffix, "An toàn bán ít " + suffix, "5000.00", "8000.00", 10);
+
+        createReceipt(adminToken, supplierId, today, true, List.of(
+                Map.of("productId", lowStock, "quantity", 4, "unitPrice", new BigDecimal("5000.00")),
+                Map.of("productId", earlyWarningFast, "quantity", 60, "unitPrice", new BigDecimal("5000.00")),
+                Map.of("productId", earlyWarningSlow, "quantity", 31, "unitPrice", new BigDecimal("5000.00")),
+                Map.of("productId", healthyNoSales, "quantity", 50, "unitPrice", new BigDecimal("5000.00")),
+                Map.of("productId", healthyLowSales, "quantity", 20, "unitPrice", new BigDecimal("5000.00"))
+        ));
+
+        // earlyWarningFast: stock 20 > min 10, sold_7d 40 => 3.5 days remaining (<= 7.0)
+        // earlyWarningSlow: stock 15 > min 10, sold_7d 16 => 6.56 days remaining (<= 7.0)
+        // healthyLowSales:  stock 15 > min 10, sold_7d 5  => 21.0 days remaining (> 7.0)
+        createIssue(staffToken, today, List.of(
+                Map.of("productId", earlyWarningFast, "quantity", 40, "unitPrice", new BigDecimal("8000.00")),
+                Map.of("productId", earlyWarningSlow, "quantity", 16, "unitPrice", new BigDecimal("8000.00")),
+                Map.of("productId", healthyLowSales, "quantity", 5, "unitPrice", new BigDecimal("8000.00"))
+        ));
+
+        ResponseEntity<Map<String, Object>> resp = exchangeJson(
+                "/api/v1/dashboard/summary?days=7",
+                HttpMethod.GET,
+                null,
+                adminToken
+        );
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> urgent = asListOfMaps(asMap(resp.getBody().get("data")).get("topUrgentProducts"));
+
+        assertThat(urgent).hasSize(4);
+        assertThat(((Number) urgent.get(0).get("productId")).longValue()).isEqualTo(outOfStock);
+        assertThat(((Number) urgent.get(1).get("productId")).longValue()).isEqualTo(lowStock);
+        assertThat(((Number) urgent.get(2).get("productId")).longValue()).isEqualTo(earlyWarningFast);
+        assertThat(((Number) urgent.get(2).get("soldLast7d")).intValue()).isEqualTo(40);
+        assertThat(((Number) urgent.get(2).get("soldLast30d")).intValue()).isEqualTo(40);
+        assertThat(((Number) urgent.get(3).get("productId")).longValue()).isEqualTo(earlyWarningSlow);
+        assertThat(((Number) urgent.get(3).get("soldLast7d")).intValue()).isEqualTo(16);
+    }
+
+    @Test
+    void dashboardSummary_returnsEmptyTopUrgentProductsWhenAllActiveProductsAreHealthy() {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String suffix = shortId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+
+        long supplierId = createSupplier(adminToken, "NCC-SAFE-" + suffix, "NCC Safe " + suffix);
+        long healthyProduct = createProduct(adminToken, "SAFE-" + suffix, "SP An Toàn " + suffix, "5000.00", "8000.00", 5);
+        createReceipt(adminToken, supplierId, today, true, List.of(
+                Map.of("productId", healthyProduct, "quantity", 30, "unitPrice", new BigDecimal("5000.00"))
+        ));
+
+        ResponseEntity<Map<String, Object>> resp = exchangeJson(
+                "/api/v1/dashboard/summary?days=7",
+                HttpMethod.GET,
+                null,
+                adminToken
+        );
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> urgent = asListOfMaps(asMap(resp.getBody().get("data")).get("topUrgentProducts"));
+        assertThat(urgent).isEmpty();
     }
 
     @Test

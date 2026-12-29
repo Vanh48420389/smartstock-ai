@@ -179,7 +179,7 @@ npm --prefix frontend run dev
 ```
 
 - Frontend mở tại `http://localhost:5173`.
-- Lưu ý: Khi chạy local dev ngoài Docker Nginx, đặt `VITE_API_BASE_URL=http://localhost:8080` trong `frontend/.env.local` (hoặc cấu hình proxy tương ứng) nếu không dùng reverse proxy.
+- Lưu ý: Trong chế độ local dev, Vite (`frontend/vite.config.ts`) đã tự động proxy `/api` và `/actuator` sang `http://localhost:8080`, vì vậy bạn có thể để trống `VITE_API_BASE_URL` (khớp với `frontend/.env.example`). Chỉ cần đặt `VITE_API_BASE_URL` khi Frontend và Backend chạy trên hai origin khác nhau (ví dụ: Vercel + Render).
 
 ---
 
@@ -213,7 +213,7 @@ npm --prefix frontend run dev
 | `APP_AI_PROVIDER` | `GEMINI` | Không | Nhà cung cấp AI: `GEMINI` hoặc `OPENROUTER` |
 | `GEMINI_API_KEY` | `your-gemini-api-key-here` | Khi dùng Gemini | API Key từ Google AI Studio (chỉ lưu ở Backend, không bao giờ gửi xuống Frontend) |
 | `OPENROUTER_API_KEY` | `your-openrouter-api-key-here` | Khi dùng OpenRouter | API Key dự phòng OpenRouter |
-| `STORAGE_PROVIDER` | `LOCAL` | Không | Nơi lưu ảnh hóa đơn: `LOCAL` hoặc `CLOUDINARY` (**viết hoa**) |
+| `STORAGE_PROVIDER` | `LOCAL` | Không | Nơi lưu ảnh hóa đơn: `LOCAL` hoặc `CLOUDINARY` (không phân biệt hoa/thường) |
 | `STORAGE_LOCAL_DIR` | `./uploads` | Khi `LOCAL` | Thư mục lưu ảnh local (Docker Compose dùng `/app/uploads` gắn volume `uploads_data`) |
 | `CLOUDINARY_CLOUD_NAME` | `your-cloudinary-cloud-name` | Khi `CLOUDINARY` | Cloud name trên Cloudinary |
 | `CLOUDINARY_API_KEY` | `your-cloudinary-api-key` | Khi `CLOUDINARY` | API key trên Cloudinary |
@@ -270,7 +270,7 @@ Chi tiết Request/Response xem tại [docs/04-API-SPEC.md](docs/04-API-SPEC.md)
 
 | Hạng mục | Lệnh xác minh | Kết quả |
 | :--- | :--- | :--- |
-| **Backend Tests** (15 suites: Unit, Integration, RBAC, AI, Cloudinary, Concurrency) | `docker compose up -d --wait postgres` → `.\backend\gradlew.bat -p backend test` | **108/108 PASS** (`0` failures, `0` errors, `0` skipped) |
+| **Backend Tests** (16 suites: Unit, Integration, RBAC, AI, Cloudinary, Concurrency) | `docker compose up -d --wait postgres` → `.\backend\gradlew.bat -p backend test` | **124/124 PASS** (`0` failures, `0` errors, `0` skipped) |
 | **Multi-Thread Zero Negative Stock** (`InventoryConcurrencyIntegrationTest`) | `20` thread đồng thời xuất số lượng `1` trên tồn kho `5` | Đúng **`5`** HTTP `201`, **`15`** HTTP `409 INSUFFICIENT_STOCK`, tồn cuối = `0`, **0 deadlock** |
 | **Frontend Unit Tests** (8 test files) | `npm --prefix frontend test` | **41/41 PASS** (Vitest) |
 | **Frontend Typecheck & Production Build** | `npm --prefix frontend run build` (`tsc -b && vite build`) | **PASS** |

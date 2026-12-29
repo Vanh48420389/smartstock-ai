@@ -77,20 +77,53 @@ public class DashboardService {
 
     private static final String TOP_URGENT_PRODUCTS_SQL = """
             SELECT
-                product_id,
-                sku,
-                product_name,
-                unit,
-                current_stock,
-                min_stock_threshold,
-                sold_7d,
-                sold_30d
-            FROM v_product_sales_velocity_30d
+                p.id AS product_id,
+                p.sku,
+                p.name AS product_name,
+                p.unit,
+                p.current_stock,
+                p.min_stock_threshold,
+                COALESCE(sales.sold_7d, 0)::INTEGER AS sold_7d,
+                COALESCE(sales.sold_30d, 0)::INTEGER AS sold_30d
+            FROM products p
+            LEFT JOIN (
+                SELECT
+                    sm.product_id,
+                    COALESCE(SUM(ABS(sm.quantity_change)) FILTER (
+                        WHERE sm.created_at >= CURRENT_TIMESTAMP - INTERVAL '7 days'
+                    ), 0)::INTEGER AS sold_7d,
+                    COALESCE(SUM(ABS(sm.quantity_change)) FILTER (
+                        WHERE sm.created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'
+                    ), 0)::INTEGER AS sold_30d
+                FROM stock_movements sm
+                WHERE sm.movement_type = 'OUT_ISSUE'
+                  AND sm.created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'
+                GROUP BY sm.product_id
+            ) sales ON sales.product_id = p.id
+            WHERE p.is_active = TRUE
+              AND (
+                p.current_stock <= p.min_stock_threshold
+                OR (
+                  COALESCE(sales.sold_7d, 0) > 0
+                  AND (p.current_stock * 7.0 / NULLIF(sales.sold_7d, 0)) <= 7.0
+                )
+              )
             ORDER BY
-                CASE WHEN current_stock = 0 THEN 0 ELSE 1 END ASC,
-                (current_stock - min_stock_threshold) ASC,
-                sold_7d DESC,
-                product_id ASC
+                CASE
+                    WHEN p.current_stock = 0 THEN 0
+                    WHEN p.current_stock <= p.min_stock_threshold THEN 1
+                    ELSE 2
+                END ASC,
+                CASE
+                    WHEN p.current_stock <= p.min_stock_threshold THEN (p.current_stock - p.min_stock_threshold)
+                    ELSE 0
+                END ASC,
+                CASE
+                    WHEN COALESCE(sales.sold_7d, 0) > 0 THEN (p.current_stock * 7.0 / NULLIF(sales.sold_7d, 0))
+                    ELSE 999999.0
+                END ASC,
+                COALESCE(sales.sold_7d, 0) DESC,
+                p.id ASC
             LIMIT ?
             """;
 

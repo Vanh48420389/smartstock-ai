@@ -132,6 +132,7 @@ export function ProductListPage() {
     onSuccess: () => {
       message.success('Đã ngừng kinh doanh sản phẩm (xóa mềm)');
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (error) => {
       message.error(extractErrorMessage(error, 'Không thể ngừng kinh doanh sản phẩm'));

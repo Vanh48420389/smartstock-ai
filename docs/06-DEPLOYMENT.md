@@ -59,7 +59,7 @@ Container miễn phí trên Render/Railway có filesystem **ephemeral** — mọ
    ```
 
 > **Quan trọng:**
-> - `STORAGE_PROVIDER` phải viết **CHỮ HOA**: `CLOUDINARY` (khớp với `@ConditionalOnProperty(name = "app.storage.provider", havingValue = "CLOUDINARY")` trên `CloudinaryFileStorageService`).
+> - Khuyến nghị đặt `STORAGE_PROVIDER=CLOUDINARY` (hệ thống hiện đã chuẩn hóa cắt khoảng trắng và không phân biệt hoa/thường qua `StorageProperties` + `FileStorageConfig`).
 > - `CLOUDINARY_FOLDER` mặc định trong repo là `smartstock/receipts` (bạn có thể đổi sang tên khác như `smartstock-invoices` nếu muốn).
 > - Không bao giờ commit `CLOUDINARY_API_KEY` hay `CLOUDINARY_API_SECRET` vào Git.
 
@@ -105,7 +105,7 @@ Danh sách biến cần cấu hình trên Render / Railway:
 | `APP_AI_PROVIDER` | `GEMINI` | Đổi thành `OPENROUTER` nếu cần dự phòng |
 | `GEMINI_API_KEY` | `<your-gemini-api-key>` | Secret — lấy từ Google AI Studio |
 | `OPENROUTER_API_KEY` | `<optional-openrouter-key>` | Tùy chọn dự phòng |
-| `STORAGE_PROVIDER` | `CLOUDINARY` | **Viết hoa!** |
+| `STORAGE_PROVIDER` | `CLOUDINARY` | Không phân biệt hoa/thường (khuyến nghị viết hoa) |
 | `CLOUDINARY_CLOUD_NAME` | `<your-cloud-name>` | Từ Bước 2 |
 | `CLOUDINARY_API_KEY` | `<your-api-key>` | Secret |
 | `CLOUDINARY_API_SECRET` | `<your-api-secret>` | Secret |
@@ -179,7 +179,7 @@ Thực hiện tuần tự sau khi cả Backend và Frontend đều lên HTTPS:
 | Triệu chứng | Nguyên nhân thường gặp | Cách khắc phục |
 | :--- | :--- | :--- |
 | Backend không khởi động (`Could not resolve placeholder 'JWT_SECRET'` / `'CORS_ALLOWED_ORIGINS'`) | Thiếu biến bắt buộc của `application-prod.yml` | Khai báo đầy đủ `JWT_SECRET` (>= 32 ký tự) và `CORS_ALLOWED_ORIGINS` trên Render/Railway |
-| Ảnh hóa đơn upload lỗi hoặc mất sau restart | Đặt sai `STORAGE_PROVIDER` (chữ thường `cloudinary` hoặc để `LOCAL`) | Đặt chính xác `STORAGE_PROVIDER=CLOUDINARY` và kiểm tra 3 biến `CLOUDINARY_*` |
+| Ảnh hóa đơn upload lỗi hoặc mất sau restart | Đặt sai giá trị `STORAGE_PROVIDER` (để `LOCAL` hoặc sai tên provider) hoặc thiếu biến `CLOUDINARY_*` | Đặt `STORAGE_PROVIDER=CLOUDINARY` và kiểm tra đủ 3 biến `CLOUDINARY_*` (Backend sẽ fail-fast lúc khởi động nếu thiếu/sai) |
 | Trình duyệt báo lỗi CORS | URL Vercel khác `CORS_ALLOWED_ORIGINS` hoặc còn dấu `/` cuối | Đặt `CORS_ALLOWED_ORIGINS=https://<app>.vercel.app` (không có `/` cuối) |
 | Frontend gọi sai URL (`/api/v1/api/v1/...` hoặc `https://.../undefined`) | Đặt `VITE_API_BASE_URL` kèm `/api/v1` hoặc chưa rebuild sau khi đổi env | Đặt `VITE_API_BASE_URL=https://<backend>.onrender.com` rồi **Redeploy** Vercel |
 | AI Vision báo lỗi quota / timeout | Chạm rate-limit Gemini Free Tier hoặc thiếu key | Kiểm tra `GEMINI_API_KEY`; dự phòng bằng cách đặt `APP_AI_PROVIDER=OPENROUTER` + `OPENROUTER_API_KEY` |

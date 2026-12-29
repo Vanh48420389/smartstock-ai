@@ -24,9 +24,14 @@ import { authApi } from '@/features/auth/authApi';
 
 const { Sider, Header, Content } = Layout;
 
-function BrandLogo({ collapsed }: { collapsed: boolean }) {
+function BrandLogo({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
   return (
-    <div className="flex h-[60px] items-center gap-3 border-b border-slate-800 px-4">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Về trang Tổng quan kho"
+      className="flex h-[60px] w-full cursor-pointer items-center gap-3 border-0 border-b border-solid border-slate-800 bg-transparent px-4 text-left transition-colors hover:bg-slate-800/50"
+    >
       <svg
         width="34"
         height="34"
@@ -60,7 +65,7 @@ function BrandLogo({ collapsed }: { collapsed: boolean }) {
           <div className="truncate text-[11px] font-normal text-slate-400">Quản lý kho bán lẻ</div>
         </div>
       ) : null}
-    </div>
+    </button>
   );
 }
 
@@ -78,7 +83,7 @@ const ROUTE_KEYS = [
 
 function resolveSelectedMenuKey(pathname: string): string {
   const matched = ROUTE_KEYS.find((route) => pathname === route || pathname.startsWith(`${route}/`));
-  return matched ?? '/products';
+  return matched ?? '/dashboard';
 }
 
 export function MainLayout() {
@@ -188,6 +193,11 @@ export function MainLayout() {
     return items;
   }, [collapsed, isAdmin]);
 
+  const handleBrandClick = () => {
+    navigate('/dashboard');
+    setMobileMenuOpen(false);
+  };
+
   const handleMenuSelect: MenuProps['onClick'] = ({ key }) => {
     navigate(key);
     setMobileMenuOpen(false);
@@ -243,7 +253,7 @@ export function MainLayout() {
         className="hidden border-r border-slate-800 lg:block"
       >
         <div className="sticky top-0 flex h-screen flex-col">
-          <BrandLogo collapsed={collapsed} />
+          <BrandLogo collapsed={collapsed} onClick={handleBrandClick} />
           <div className="flex-1 overflow-y-auto">{navigationMenu}</div>
           {!collapsed ? (
             <div className="border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
@@ -267,7 +277,7 @@ export function MainLayout() {
           header: { display: 'none' },
         }}
       >
-        <BrandLogo collapsed={false} />
+        <BrandLogo collapsed={false} onClick={handleBrandClick} />
         {navigationMenu}
       </Drawer>
 
