@@ -1,0 +1,3 @@
+# Exclude workspace AI skills/rules & design docs from GitHub Linguist language statistics
+.agents/** linguist-vendored
+docs/** linguist-documentation

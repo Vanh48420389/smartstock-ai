@@ -14,7 +14,9 @@
 - **Giảng viên hướng dẫn:** Thầy Ngọ Văn Quý
 - **Thời gian thực hiện:** 6 tuần (`14/12/2026` – `24/01/2027`, 3 Sprint × 2 tuần)
 - **Repository:** https://github.com/Vanh48420389/smartstock-ai
-- **Trạng thái bản Cloud Demo:** Chờ triển khai trên tài khoản Render / Neon / Cloudinary / Vercel (xem [docs/06-DEPLOYMENT.md](docs/06-DEPLOYMENT.md))
+- **Cloud Demo (Live Production):**
+  - **Web App (Vercel):** https://smartstock-ai-kappa-murex.vercel.app
+  - **Backend API (Railway):** https://smartstock-backend-production-7758e95d.up.railway.app ([Healthcheck](https://smartstock-backend-production-7758e95d.up.railway.app/actuator/health))
 
 ---
 
@@ -266,7 +268,7 @@ Chi tiết Request/Response xem tại [docs/04-API-SPEC.md](docs/04-API-SPEC.md)
 
 ## 8. Kiểm thử tự động & Xác minh chất lượng
 
-### Kết quả kiểm thử đã xác minh trên nhánh `sprint-3`
+### Kết quả kiểm thử đã xác minh trên nhánh `main` (PR #1, #2, #3 đã merge)
 
 | Hạng mục | Lệnh xác minh | Kết quả |
 | :--- | :--- | :--- |
@@ -292,9 +294,11 @@ Chi tiết Request/Response xem tại [docs/04-API-SPEC.md](docs/04-API-SPEC.md)
 
 ---
 
-## 10. Ảnh chụp màn hình & Kịch bản Demo
+## 10. Link Cloud Live & Kịch bản Demo
 
-> *(Sẽ bổ sung ảnh chụp màn hình bản chạy thực tế và link Cloud Demo sau khi hoàn tất Task T27 triển khai Render/Vercel.)*
+- **Web App (Vercel Production):** https://smartstock-ai-kappa-murex.vercel.app
+- **Backend API & PostgreSQL (Railway Production):** https://smartstock-backend-production-7758e95d.up.railway.app (`GET /actuator/health` → `{"status":"UP"}`)
+- **Tài khoản demo trên Cloud:** `admin` / `Admin@123` (Quản trị viên) · `staff` / `Staff@123` (Nhân viên kho) — đã nạp sẵn 30 sản phẩm & 30 ngày lịch sử bán lẻ.
 
 Kịch bản demo nghiệm thu gợi ý:
 1. Đăng nhập `admin` → xem **Dashboard** (biểu đồ 30 ngày, KPI giá trị tồn kho giá vốn, Top 5 mặt hàng cần nhập gấp).
