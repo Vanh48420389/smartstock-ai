@@ -1,5 +1,6 @@
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -65,6 +66,11 @@ app:
   storage:
     provider: ${STORAGE_PROVIDER:LOCAL}
     local-dir: ${STORAGE_LOCAL_DIR:./uploads}
+    cloudinary:
+      cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+      api-key: ${CLOUDINARY_API_KEY:}
+      api-secret: ${CLOUDINARY_API_SECRET:}
+      folder: ${CLOUDINARY_FOLDER:smartstock/receipts}
   seed:
     default-users-enabled: ${APP_SEED_DEFAULT_USERS_ENABLED:true}
     demo-enabled: ${APP_SEED_DEMO_ENABLED:false}
