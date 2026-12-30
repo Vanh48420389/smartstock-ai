@@ -11,6 +11,7 @@ import { Alert, App, Button, Card, Form, Input, Typography } from 'antd';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
 import { authApi, type LoginPayload } from '@/features/auth/authApi';
+import { BrandMark } from '@/shared/components/BrandMark';
 import { extractErrorMessage } from '@/shared/utils/format';
 
 interface LocationState {
@@ -94,30 +95,7 @@ export function LoginPage() {
         />
 
         <div className="relative z-10 flex items-center gap-3.5">
-          <svg
-            width="42"
-            height="42"
-            viewBox="0 0 36 36"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <rect width="36" height="36" rx="9" fill="#1E3A5F" />
-            <path
-              d="M18 7L27 12.2V23.8L18 29L9 23.8V12.2L18 7Z"
-              stroke="#2DD4BF"
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M9 12.2L18 17.4L27 12.2M18 17.4V29"
-              stroke="#F8FAFC"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="27" cy="11.5" r="2.6" fill="#2DD4BF" />
-          </svg>
+          <BrandMark size={44} className="shrink-0" />
           <div>
             <div className="text-xl font-bold tracking-tight text-white">
               SmartStock <span className="text-teal-400">AI</span>
@@ -167,29 +145,7 @@ export function LoginPage() {
       {/* Right Login Card */}
       <main className="flex flex-1 flex-col items-center justify-center p-4 sm:p-8">
         <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-          <svg
-            width="36"
-            height="36"
-            viewBox="0 0 36 36"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <rect width="36" height="36" rx="9" fill="#1E3A5F" />
-            <path
-              d="M18 7L27 12.2V23.8L18 29L9 23.8V12.2L18 7Z"
-              stroke="#2DD4BF"
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M9 12.2L18 17.4L27 12.2M18 17.4V29"
-              stroke="#F8FAFC"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <BrandMark size={38} className="shrink-0" />
           <span className="text-xl font-bold text-slate-900">
             SmartStock <span className="text-teal-600">AI</span>
           </span>

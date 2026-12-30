@@ -21,6 +21,7 @@ import type { MenuProps } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
 import { authApi } from '@/features/auth/authApi';
+import { BrandMark } from '@/shared/components/BrandMark';
 
 const { Sider, Header, Content } = Layout;
 
@@ -32,31 +33,7 @@ function BrandLogo({ collapsed, onClick }: { collapsed: boolean; onClick: () => 
       aria-label="Về trang Tổng quan kho"
       className="flex h-[60px] w-full cursor-pointer items-center gap-3 border-0 border-b border-solid border-slate-800 bg-transparent px-4 text-left transition-colors hover:bg-slate-800/50"
     >
-      <svg
-        width="34"
-        height="34"
-        viewBox="0 0 36 36"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0"
-      >
-        <rect width="36" height="36" rx="9" fill="#1E3A5F" />
-        <path
-          d="M18 7L27 12.2V23.8L18 29L9 23.8V12.2L18 7Z"
-          stroke="#2DD4BF"
-          strokeWidth="2.1"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M9 12.2L18 17.4L27 12.2M18 17.4V29"
-          stroke="#F8FAFC"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="27" cy="11.5" r="2.6" fill="#2DD4BF" />
-      </svg>
+      <BrandMark size={34} className="shrink-0" />
       {!collapsed ? (
         <div className="min-w-0 leading-tight">
           <div className="truncate text-[15px] font-semibold tracking-tight text-white">
