@@ -41,8 +41,11 @@ import {
   type ChartDaysOption,
   type ChartMovementDatum,
 } from '@/features/dashboard/dashboardHelpers';
+import { Warehouse3DCard } from '@/features/dashboard/Warehouse3DCard';
 import type { ReceiptCreateLocationState } from '@/features/receipts/receiptApi';
+import { AnimatedNumber } from '@/shared/components/AnimatedNumber';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { Tilt3DCard } from '@/shared/components/Tilt3DCard';
 import { extractErrorMessage, formatDate, formatNumber, formatVnd } from '@/shared/utils/format';
 
 interface TooltipPayloadItem {
@@ -111,12 +114,13 @@ function MovementTooltip({ active, payload, showInboundCost }: MovementTooltipPr
 
 interface KpiCardProps {
   title: string;
-  value: string;
+  value: React.ReactNode;
   subtitle?: string;
   icon: React.ReactNode;
   iconClassName: string;
   valueClassName?: string;
   accentBorderClassName?: string;
+  spotlightColor?: string;
   onClick?: () => void;
 }
 
@@ -128,50 +132,34 @@ function KpiCard({
   iconClassName,
   valueClassName = 'text-slate-900',
   accentBorderClassName = 'border-slate-200',
+  spotlightColor = 'rgba(20, 184, 166, 0.14)',
   onClick,
 }: KpiCardProps) {
-  const interactiveClasses = onClick
-    ? 'cursor-pointer transition-all hover:border-brand-teal hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40'
-    : '';
-
-  const content = (
-    <div className="flex h-full items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-xs font-medium uppercase tracking-wide text-slate-500">
-          {title}
-        </div>
-        <div className={`mt-2 tabular-nums text-2xl font-bold leading-tight ${valueClassName}`}>
-          {value}
-        </div>
-        {subtitle ? <div className="mt-1.5 text-xs text-slate-500">{subtitle}</div> : null}
-      </div>
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${iconClassName}`}
-      >
-        {icon}
-      </div>
-    </div>
-  );
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={`w-full rounded-xl border border-solid bg-white p-5 text-left shadow-xs ${accentBorderClassName} ${interactiveClasses}`}
-      >
-        {content}
-      </button>
-    );
-  }
-
   return (
-    <Card
-      className={`h-full shadow-xs ${accentBorderClassName}`}
-      styles={{ body: { padding: 20 } }}
+    <Tilt3DCard
+      maxTilt={6}
+      spotlightColor={spotlightColor}
+      onClick={onClick}
+      ariaLabel={onClick ? title : undefined}
+      className={`border border-solid bg-white p-5 shadow-xs transition-colors hover:border-brand-teal hover:shadow-md ${accentBorderClassName}`}
     >
-      {content}
-    </Card>
+      <div className="flex h-full items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-medium uppercase tracking-wide text-slate-500">
+            {title}
+          </div>
+          <div className={`mt-2 tabular-nums text-2xl font-bold leading-tight ${valueClassName}`}>
+            {value}
+          </div>
+          {subtitle ? <div className="mt-1.5 text-xs text-slate-500">{subtitle}</div> : null}
+        </div>
+        <div
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${iconClassName}`}
+        >
+          {icon}
+        </div>
+      </div>
+    </Tilt3DCard>
   );
 }
 
@@ -285,7 +273,7 @@ export function DashboardPage() {
           >
             <KpiCard
               title="Tổng sản phẩm đang bán"
-              value={formatKpiCount(summary.totalActiveProducts)}
+              value={<AnimatedNumber value={summary.totalActiveProducts} format={formatKpiCount} />}
               subtitle="Danh mục SKU đang hoạt động"
               icon={<AppstoreOutlined />}
               iconClassName="bg-slate-100 text-brand-navy"
@@ -294,8 +282,8 @@ export function DashboardPage() {
 
             <KpiCard
               title="Sản phẩm sắp hết"
-              value={formatKpiCount(summary.lowStockCount)}
-              subtitle="Chạm để xem danh sách sản phẩm"
+              value={<AnimatedNumber value={summary.lowStockCount} format={formatKpiCount} />}
+              subtitle="Chạm để lọc sản phẩm sắp hết"
               icon={<WarningOutlined />}
               iconClassName={
                 summary.lowStockCount > 0
@@ -306,14 +294,17 @@ export function DashboardPage() {
               accentBorderClassName={
                 summary.lowStockCount > 0 ? 'border-amber-200' : 'border-slate-200'
               }
-              onClick={() => navigate('/products')}
+              spotlightColor="rgba(245, 158, 11, 0.16)"
+              onClick={() => navigate('/products?lowStockOnly=true')}
             />
 
             <KpiCard
               title="Hết hàng"
-              value={formatKpiCount(summary.outOfStockCount)}
+              value={<AnimatedNumber value={summary.outOfStockCount} format={formatKpiCount} />}
               subtitle={
-                summary.outOfStockCount > 0 ? 'Cần ưu tiên nhập bổ sung' : 'Không có SKU hết hàng'
+                summary.outOfStockCount > 0
+                  ? 'Chạm để mở Cảnh báo tồn kho AI'
+                  : 'Không có SKU hết hàng'
               }
               icon={<StopOutlined />}
               iconClassName={
@@ -325,14 +316,17 @@ export function DashboardPage() {
               accentBorderClassName={
                 summary.outOfStockCount > 0 ? 'border-red-200' : 'border-slate-200'
               }
+              spotlightColor="rgba(239, 68, 68, 0.15)"
+              onClick={() => navigate('/ai/alerts')}
             />
 
             <KpiCard
               title="Tổng số lượng tồn"
-              value={formatKpiCount(summary.totalInventoryUnits)}
+              value={<AnimatedNumber value={summary.totalInventoryUnits} format={formatKpiCount} />}
               subtitle="Tổng đơn vị hàng hóa trong kho"
               icon={<InboxOutlined />}
               iconClassName="bg-teal-50 text-teal-600"
+              onClick={() => navigate('/products')}
             />
 
             <KpiCard
@@ -341,20 +335,30 @@ export function DashboardPage() {
               subtitle={`Hôm nay: ${formatKpiCount(summary.todayReceiptsCount)} nhập • ${formatKpiCount(summary.todayIssuesCount)} xuất`}
               icon={<ImportOutlined />}
               iconClassName="bg-blue-50 text-brand-navy"
+              spotlightColor="rgba(56, 189, 248, 0.15)"
+              onClick={() => navigate('/movements')}
             />
 
             {showCostCard ? (
               <KpiCard
                 title="Tổng giá trị tồn kho (Giá vốn)"
-                value={formatKpiCost(summary.totalInventoryCostValue)}
+                value={
+                  <AnimatedNumber
+                    value={summary.totalInventoryCostValue ?? 0}
+                    format={(val) => formatKpiCost(Math.round(val))}
+                  />
+                }
                 subtitle="Chỉ hiển thị cho Quản trị viên"
                 icon={<DollarOutlined />}
                 iconClassName="bg-emerald-50 text-emerald-700"
                 valueClassName="text-emerald-700"
                 accentBorderClassName="border-emerald-200"
+                spotlightColor="rgba(16, 185, 129, 0.16)"
               />
             ) : null}
           </div>
+
+          <Warehouse3DCard />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <Card

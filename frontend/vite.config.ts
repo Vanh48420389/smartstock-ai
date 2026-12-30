@@ -31,6 +31,8 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'antd-vendor': ['antd', '@ant-design/icons', 'dayjs'],
           'query-vendor': ['@tanstack/react-query', 'axios', 'zustand'],
+          'motion-vendor': ['framer-motion'],
+          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
         },
       },
     },

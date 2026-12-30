@@ -10,6 +10,7 @@ import {
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  PlusOutlined,
   ScanOutlined,
   ShopOutlined,
   TeamOutlined,
@@ -18,6 +19,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button, Drawer, Dropdown, Layout, Menu, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
+import { MotionConfig, motion } from 'framer-motion';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
 import { authApi } from '@/features/auth/authApi';
@@ -219,7 +221,8 @@ export function MainLayout() {
   );
 
   return (
-    <Layout className="min-h-screen bg-surface-canvas">
+    <MotionConfig reducedMotion="user">
+      <Layout className="min-h-screen bg-surface-canvas">
       {/* Desktop Sider */}
       <Sider
         width={248}
@@ -259,7 +262,7 @@ export function MainLayout() {
       </Drawer>
 
       <Layout>
-        <Header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+        <Header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-solid border-slate-200/80 bg-white/85 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2">
             <Button
               type="text"
@@ -277,9 +280,31 @@ export function MainLayout() {
                 className="hidden lg:inline-flex"
               />
             </Tooltip>
-            <span className="hidden text-sm font-medium text-slate-500 sm:inline">
-              Hệ thống Quản lý Kho Bán lẻ
-            </span>
+            <div className="hidden items-center gap-1.5 md:flex">
+              <Button
+                size="small"
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => navigate('/receipts/new')}
+              >
+                Nhập kho
+              </Button>
+              <Button
+                size="small"
+                icon={<ExportOutlined />}
+                onClick={() => navigate('/issues/new')}
+              >
+                Xuất kho
+              </Button>
+              <Button
+                size="small"
+                icon={<ScanOutlined />}
+                onClick={() => navigate('/ai/scan')}
+                className="border-teal-300 text-teal-700 hover:!border-teal-500 hover:!text-teal-800"
+              >
+                Quét AI
+              </Button>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -309,11 +334,18 @@ export function MainLayout() {
         </Header>
 
         <Content className="p-4 sm:p-6">
-          <div className="mx-auto max-w-[1440px]">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto max-w-[1440px]"
+          >
             <Outlet />
-          </div>
+          </motion.div>
         </Content>
       </Layout>
-    </Layout>
+      </Layout>
+    </MotionConfig>
   );
 }

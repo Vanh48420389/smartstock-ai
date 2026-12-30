@@ -139,16 +139,58 @@ export function ScanUploadDropzone({
         ) : null}
 
         {isScanning ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brand-accent/60 bg-teal-50/40 px-6 py-14 text-center">
-            <Spin size="large" />
-            <div className="mt-4 text-base font-semibold text-slate-900">
-              Gemini Vision đang đọc hóa đơn &amp; đối khớp sản phẩm...
-            </div>
-            <div className="mt-1 text-sm text-slate-600">
-              Hệ thống đang trích xuất nhà cung cấp, dòng hàng, kiểm tra số học và tìm SKU tương ứng.
-            </div>
-            <div className="mt-2 text-xs text-slate-500">
-              Thời gian xử lý thông thường khoảng 3–15 giây tùy độ phân giải ảnh.
+          <div className="relative overflow-hidden rounded-2xl border border-solid border-teal-500/40 bg-slate-950 px-6 py-10 text-center text-white shadow-lg">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-25"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 1px 1px, rgba(45, 212, 191, 0.45) 1px, transparent 0)',
+                backgroundSize: '20px 20px',
+              }}
+            />
+
+            <div className="relative z-10 flex flex-col items-center">
+              <div style={{ perspective: 900 }} className="mb-5">
+                <div
+                  className="relative h-48 w-36 overflow-hidden rounded-xl border border-solid border-teal-400/50 bg-slate-900 shadow-2xl"
+                  style={{ transform: 'rotateX(10deg) rotateY(-8deg)' }}
+                >
+                  {previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Đang quét hóa đơn"
+                      className="h-full w-full object-cover opacity-80"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-teal-400">
+                      <FileImageOutlined className="text-4xl" />
+                    </div>
+                  )}
+                  {/* HUD Scanner Corner Brackets */}
+                  <span className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l-2 border-t-2 border-solid border-teal-300" />
+                  <span className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r-2 border-t-2 border-solid border-teal-300" />
+                  <span className="pointer-events-none absolute bottom-2 left-2 h-4 w-4 border-b-2 border-l-2 border-solid border-teal-300" />
+                  <span className="pointer-events-none absolute bottom-2 right-2 h-4 w-4 border-b-2 border-r-2 border-solid border-teal-300" />
+                  {/* Sweeping 3D Laser Beam */}
+                  <div
+                    aria-hidden="true"
+                    className="ss-laser-beam pointer-events-none absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-teal-300 to-transparent shadow-[0_0_16px_4px_rgba(45,212,191,0.85)]"
+                  />
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-2 rounded-full border border-solid border-teal-400/30 bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-300">
+                <Spin size="small" />
+                <span>AI Vision OCR · Đang trích xuất dữ liệu</span>
+              </div>
+              <div className="mt-3 text-base font-semibold text-white">
+                Gemini Vision đang đọc hóa đơn &amp; đối khớp sản phẩm...
+              </div>
+              <div className="mt-1 max-w-md text-xs text-slate-300">
+                Hệ thống đang trích xuất nhà cung cấp, dòng hàng, kiểm tra số học và tìm SKU tương
+                ứng. Thông thường hoàn tất sau 3–10 giây.
+              </div>
             </div>
           </div>
         ) : (

@@ -23,6 +23,7 @@ import {
   Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/app/authStore';
 import { productApi, type ProductResponse } from '@/features/products/productApi';
 import { ProductFormModal } from '@/features/products/ProductFormModal';
@@ -33,11 +34,15 @@ import { resolveTableQueryParams } from '@/shared/utils/table';
 const DEFAULT_SORT = 'createdAt,desc';
 
 export function ProductListPage() {
+  const [searchParams] = useSearchParams();
+  const initialCategory = searchParams.get('category')?.trim() ?? '';
+  const initialLowStock = searchParams.get('lowStockOnly') === 'true';
+
   const [searchInput, setSearchInput] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [categoryInput, setCategoryInput] = useState('');
-  const [category, setCategory] = useState('');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [categoryInput, setCategoryInput] = useState(initialCategory);
+  const [category, setCategory] = useState(initialCategory);
+  const [lowStockOnly, setLowStockOnly] = useState(initialLowStock);
   const [includeInactive, setIncludeInactive] = useState(false);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
