@@ -17,7 +17,6 @@ import {
   Select,
   Space,
   Table,
-  Tag,
   Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
@@ -266,11 +265,6 @@ export function IssueListPage() {
       <PageHeader
         title="Phiếu Xuất kho / Bán hàng"
         subtitle="Lập phiếu xuất bán hàng với kiểm tra tồn khả dụng và cơ chế khóa chống âm kho 3 lớp."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-06
-          </Tag>
-        }
         extra={
           <Space>
             <Button

@@ -496,11 +496,6 @@ export function IssueCreatePage() {
       <PageHeader
         title="Tạo phiếu xuất kho / Bán hàng"
         subtitle="Ghi nhận xuất bán hoặc xuất kho và kiểm tra tồn khả dụng theo giao dịch ACID chống âm kho."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-06
-          </Tag>
-        }
         extra={
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/issues')}>
             Quay lại danh sách

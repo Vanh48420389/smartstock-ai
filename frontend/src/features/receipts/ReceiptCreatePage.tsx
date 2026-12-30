@@ -22,7 +22,6 @@ import {
   Space,
   Switch,
   Table,
-  Tag,
   Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
@@ -667,11 +666,6 @@ export function ReceiptCreatePage() {
       <PageHeader
         title="Tạo phiếu nhập kho"
         subtitle="Ghi nhận hàng nhập từ nhà cung cấp ở trạng thái Nháp hoặc Xác nhận cộng tồn kho ngay."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-05
-          </Tag>
-        }
         extra={
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/receipts')}>
             Quay lại danh sách

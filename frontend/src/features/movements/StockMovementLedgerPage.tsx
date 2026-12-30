@@ -9,7 +9,6 @@ import {
   Select,
   Space,
   Table,
-  Tag,
 } from 'antd';
 import type { TableProps } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -285,11 +284,6 @@ export function StockMovementLedgerPage() {
       <PageHeader
         title="Sổ cái Biến động Tồn kho"
         subtitle="Nhật ký biến động bất biến (append-only ledger) theo dõi mọi giao dịch nhập, xuất và hoàn phiếu."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-09
-          </Tag>
-        }
         extra={
           <Space wrap>
             <Button

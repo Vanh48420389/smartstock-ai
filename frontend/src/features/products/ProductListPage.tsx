@@ -347,11 +347,6 @@ export function ProductListPage() {
       <PageHeader
         title="Quản lý Sản phẩm"
         subtitle="Tra cứu SKU, tìm kiếm mờ tiếng Việt, theo dõi tồn kho hiện tại và ngưỡng cảnh báo tối thiểu."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-03
-          </Tag>
-        }
         extra={
           <Space>
             <Button

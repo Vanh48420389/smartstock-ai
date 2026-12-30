@@ -211,11 +211,6 @@ export function DashboardPage() {
       <PageHeader
         title="Tổng quan kho"
         subtitle="Theo dõi KPI tồn kho theo phân quyền, biểu đồ nhập xuất và các mặt hàng cần bổ sung."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-02
-          </Tag>
-        }
         extra={
           <div className="flex flex-wrap items-center gap-2">
             <Segmented<ChartDaysOption>

@@ -357,11 +357,6 @@ export function LowStockAlertPage() {
       <PageHeader
         title="Cảnh báo tồn kho AI"
         subtitle="Tính toán tốc độ bán 7/30 ngày chính xác bằng SQL, kết hợp LLM giải thích nguyên nhân và gợi ý số lượng nhập."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-08
-          </Tag>
-        }
         extra={
           <Space wrap>
             <Select<number>

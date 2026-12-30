@@ -1516,11 +1516,6 @@ export function ReceiptScanPage() {
       <PageHeader
         title="Quét hóa đơn AI (Split-View)"
         subtitle="Tải ảnh hóa đơn để Gemini Vision trích xuất dữ liệu, kiểm duyệt song song và xác nhận nhập kho."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-07
-          </Tag>
-        }
       />
 
       <Tabs

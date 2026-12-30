@@ -244,11 +244,6 @@ export function SupplierListPage() {
       <PageHeader
         title="Quản lý Nhà cung cấp"
         subtitle="Danh mục nhà cung cấp phục vụ nhập kho thủ công và đối khớp hóa đơn AI Vision."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-04
-          </Tag>
-        }
         extra={
           <Space>
             <Button

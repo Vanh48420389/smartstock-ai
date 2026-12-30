@@ -18,7 +18,6 @@ import {
   Select,
   Space,
   Table,
-  Tag,
   Tooltip,
 } from 'antd';
 import type { TableProps } from 'antd';
@@ -304,11 +303,6 @@ export function ReceiptListPage() {
       <PageHeader
         title="Phiếu Nhập kho"
         subtitle="Tạo phiếu nhập thủ công, xác nhận tăng tồn kho và theo dõi chứng từ từ AI Scan."
-        badge={
-          <Tag color="geekblue" className="!m-0 font-mono-code">
-            SCR-05
-          </Tag>
-        }
         extra={
           <Space>
             <Button
