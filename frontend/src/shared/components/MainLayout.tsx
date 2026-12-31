@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertOutlined,
   AppstoreOutlined,
+  CompassOutlined,
   DashboardOutlined,
   ExportOutlined,
   HistoryOutlined,
@@ -50,6 +51,7 @@ function BrandLogo({ collapsed, onClick }: { collapsed: boolean; onClick: () => 
 
 const ROUTE_KEYS = [
   '/dashboard',
+  '/warehouse-3d',
   '/products',
   '/suppliers',
   '/receipts',
@@ -103,6 +105,11 @@ export function MainLayout() {
             key: '/dashboard',
             icon: <DashboardOutlined />,
             label: 'Tổng quan kho',
+          },
+          {
+            key: '/warehouse-3d',
+            icon: <CompassOutlined />,
+            label: 'Kho 3D (Digital Twin)',
           },
         ],
       },

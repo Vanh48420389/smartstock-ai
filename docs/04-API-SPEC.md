@@ -40,6 +40,7 @@
 | **Movements** | `GET` | `/api/v1/stock-movements` | `ADMIN`, `STAFF` | Tra cứu lịch sử biến động tồn kho |
 | | `POST` | `/api/v1/stock-movements/adjust` | `ADMIN` | Điều chỉnh kiểm kê tồn kho thủ công |
 | **Dashboard** | `GET` | `/api/v1/dashboard/summary` | `ADMIN`, `STAFF` | Tổng quan tồn kho, số SP sắp hết, nhập/xuất 7d |
+| | `GET` | `/api/v1/dashboard/warehouse-replay` | `ADMIN`, `STAFF` | Dữ liệu tồn kho & biến động 7–30 ngày theo sản phẩm phục vụ mô phỏng Kho 3D Digital Twin (không chứa giá vốn) |
 | **AI Vision** | `POST` | `/api/v1/ai/receipts/scan` | `ADMIN`, `STAFF` | Upload ảnh hóa đơn (`multipart/form-data`) → trích xuất Draft/Preview |
 | | `GET` | `/api/v1/ai/receipts/{scanLogId}` | `ADMIN`, `STAFF` | Lấy lại bản nháp Draft/Preview của 1 lần quét |
 | | `GET` | `/api/v1/ai/receipts/{scanLogId}/image` | `ADMIN`, `STAFF` | Tải/hiển thị ảnh hóa đơn gốc để đối chiếu |

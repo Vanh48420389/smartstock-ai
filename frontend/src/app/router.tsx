@@ -12,6 +12,7 @@ import { ProductListPage } from '@/features/products/ProductListPage';
 import { ReceiptCreatePage } from '@/features/receipts/ReceiptCreatePage';
 import { ReceiptListPage } from '@/features/receipts/ReceiptListPage';
 import { SupplierListPage } from '@/features/suppliers/SupplierListPage';
+import { Warehouse3DPage } from '@/features/warehouse-3d/Warehouse3DPage';
 import { MainLayout } from '@/shared/components/MainLayout';
 import { ProtectedRoute } from '@/shared/components/ProtectedRoute';
 
@@ -55,6 +56,10 @@ export const router = createBrowserRouter(
         {
           path: 'dashboard',
           element: <DashboardPage />,
+        },
+        {
+          path: 'warehouse-3d',
+          element: <Warehouse3DPage />,
         },
         {
           path: 'products',

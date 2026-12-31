@@ -35,10 +35,47 @@ export interface DashboardSummaryResponse {
   topUrgentProducts: UrgentProductItem[];
 }
 
+export interface ReplayProductItem {
+  id: number;
+  sku: string;
+  name: string;
+  category: string | null;
+  unit: string;
+  currentStock: number;
+  minStockThreshold: number;
+}
+
+export interface DailyProductDelta {
+  date: string;
+  productId: number;
+  netChange: number;
+  inQty: number;
+  outQty: number;
+}
+
+export interface WarehouseReplayResponse {
+  days: number;
+  startDate: string;
+  endDate: string;
+  timelineDates: string[];
+  products: ReplayProductItem[];
+  dailyDeltas: DailyProductDelta[];
+}
+
 export const dashboardApi = {
   async getSummary(days = 14): Promise<DashboardSummaryResponse> {
     const response = await axiosClient.get<ApiResponse<DashboardSummaryResponse>>(
       '/api/v1/dashboard/summary',
+      {
+        params: { days },
+      }
+    );
+    return unwrapResponse(response);
+  },
+
+  async getWarehouseReplay(days = 30): Promise<WarehouseReplayResponse> {
+    const response = await axiosClient.get<ApiResponse<WarehouseReplayResponse>>(
+      '/api/v1/dashboard/warehouse-replay',
       {
         params: { days },
       }

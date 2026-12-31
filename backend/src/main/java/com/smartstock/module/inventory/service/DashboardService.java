@@ -5,6 +5,9 @@ import com.smartstock.module.auth.entity.Role;
 import com.smartstock.module.inventory.dto.DashboardSummaryResponse;
 import com.smartstock.module.inventory.dto.DashboardSummaryResponse.DailyMovementPoint;
 import com.smartstock.module.inventory.dto.DashboardSummaryResponse.UrgentProductItem;
+import com.smartstock.module.inventory.dto.WarehouseReplayResponse;
+import com.smartstock.module.inventory.dto.WarehouseReplayResponse.DailyProductDelta;
+import com.smartstock.module.inventory.dto.WarehouseReplayResponse.ReplayProductItem;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,6 +130,29 @@ public class DashboardService {
             LIMIT ?
             """;
 
+    private static final String ACTIVE_PRODUCTS_FOR_REPLAY_SQL = """
+            SELECT id, sku, name, category, unit, current_stock, min_stock_threshold
+            FROM products
+            WHERE is_active = TRUE
+            ORDER BY COALESCE(NULLIF(TRIM(category), ''), 'Khác') ASC, sku ASC
+            """;
+
+    private static final String DAILY_PRODUCT_DELTAS_SQL = """
+            SELECT
+                (sm.created_at AT TIME ZONE 'UTC')::DATE AS movement_date,
+                sm.product_id,
+                COALESCE(SUM(sm.quantity_change), 0)::INTEGER AS net_change,
+                COALESCE(SUM(sm.quantity_change) FILTER (WHERE sm.quantity_change > 0), 0)::INTEGER AS in_qty,
+                COALESCE(SUM(ABS(sm.quantity_change)) FILTER (WHERE sm.movement_type = 'OUT_ISSUE'), 0)::INTEGER AS out_qty
+            FROM stock_movements sm
+            INNER JOIN products p ON p.id = sm.product_id
+            WHERE p.is_active = TRUE
+              AND sm.created_at >= ?
+              AND sm.created_at < ?
+            GROUP BY (sm.created_at AT TIME ZONE 'UTC')::DATE, sm.product_id
+            ORDER BY movement_date ASC, sm.product_id ASC
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public DashboardService(JdbcTemplate jdbcTemplate) {
@@ -164,8 +190,63 @@ public class DashboardService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public WarehouseReplayResponse getWarehouseReplay(Integer rawDays) {
+        int days = clampReplayDays(rawDays);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate startDate = today.minusDays(days - 1L);
+
+        List<LocalDate> timelineDates = new ArrayList<>(days);
+        for (int i = 0; i < days; i++) {
+            timelineDates.add(startDate.plusDays(i));
+        }
+
+        List<ReplayProductItem> products = jdbcTemplate.query(
+                ACTIVE_PRODUCTS_FOR_REPLAY_SQL,
+                (rs, rowNum) -> new ReplayProductItem(
+                        rs.getLong("id"),
+                        rs.getString("sku"),
+                        rs.getString("name"),
+                        rs.getString("category"),
+                        rs.getString("unit"),
+                        rs.getInt("current_stock"),
+                        rs.getInt("min_stock_threshold")
+                )
+        );
+
+        OffsetDateTime startInstant = startDate.atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+        OffsetDateTime endExclusiveInstant = today.plusDays(1L).atStartOfDay(ZoneOffset.UTC).toOffsetDateTime();
+
+        List<DailyProductDelta> dailyDeltas = jdbcTemplate.query(
+                DAILY_PRODUCT_DELTAS_SQL,
+                (rs, rowNum) -> new DailyProductDelta(
+                        rs.getObject("movement_date", LocalDate.class),
+                        rs.getLong("product_id"),
+                        rs.getInt("net_change"),
+                        rs.getInt("in_qty"),
+                        rs.getInt("out_qty")
+                ),
+                Timestamp.from(startInstant.toInstant()),
+                Timestamp.from(endExclusiveInstant.toInstant())
+        );
+
+        return new WarehouseReplayResponse(
+                days,
+                startDate,
+                today,
+                timelineDates,
+                products,
+                dailyDeltas
+        );
+    }
+
     private int clampChartDays(Integer rawDays) {
         int requested = rawDays != null ? rawDays : DEFAULT_CHART_DAYS;
+        return Math.max(MIN_CHART_DAYS, Math.min(MAX_CHART_DAYS, requested));
+    }
+
+    private int clampReplayDays(Integer rawDays) {
+        int requested = rawDays != null ? rawDays : MAX_CHART_DAYS;
         return Math.max(MIN_CHART_DAYS, Math.min(MAX_CHART_DAYS, requested));
     }
 

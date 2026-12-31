@@ -188,6 +188,14 @@ export function Warehouse3DCard() {
             ]}
             onChange={(val) => setViewMode(val)}
           />
+          <Button
+            size="small"
+            type="primary"
+            icon={<CompassOutlined />}
+            onClick={() => navigate('/warehouse-3d')}
+          >
+            <span className="hidden sm:inline">Mở toàn màn hình 3D</span>
+          </Button>
         </div>
       }
     >

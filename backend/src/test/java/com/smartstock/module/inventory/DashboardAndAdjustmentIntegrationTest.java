@@ -601,6 +601,101 @@ class DashboardAndAdjustmentIntegrationTest {
                 .isEqualByComparingTo("50000.00");
     }
 
+    @Test
+    void warehouseReplay_returnsExactDailyDeltasAndClampsDays() {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate receiptDate = today.minusDays(5);
+        LocalDate issueDate = today.minusDays(2);
+
+        long supplierId = createSupplier(adminToken, "NCC-RPL-" + suffix, "NCC Replay " + suffix);
+        long productId = createProduct(adminToken, "RPL-" + suffix, "Sản phẩm Replay " + suffix, "10000.00", "15000.00", 10);
+
+        long receiptId = createReceipt(adminToken, supplierId, receiptDate, true, List.of(
+                Map.of("productId", productId, "quantity", 50, "unitPrice", new BigDecimal("10000.00"))
+        ));
+        jdbcTemplate.update(
+                "UPDATE stock_movements SET created_at = ? WHERE reference_type = 'STOCK_RECEIPT' AND reference_id = ?",
+                java.sql.Timestamp.from(receiptDate.atTime(9, 0).toInstant(ZoneOffset.UTC)),
+                receiptId
+        );
+
+        long issueId = createIssue(staffToken, issueDate, List.of(
+                Map.of("productId", productId, "quantity", 20, "unitPrice", new BigDecimal("15000.00"))
+        ));
+        jdbcTemplate.update(
+                "UPDATE stock_movements SET created_at = ? WHERE reference_type = 'STOCK_ISSUE' AND reference_id = ?",
+                java.sql.Timestamp.from(issueDate.atTime(15, 0).toInstant(ZoneOffset.UTC)),
+                issueId
+        );
+
+        ResponseEntity<Map<String, Object>> resp = exchangeJson(
+                "/api/v1/dashboard/warehouse-replay?days=99",
+                HttpMethod.GET,
+                null,
+                adminToken
+        );
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> data = asMap(resp.getBody().get("data"));
+        assertThat(((Number) data.get("days")).intValue()).isEqualTo(30);
+        assertThat((List<?>) data.get("timelineDates")).hasSize(30);
+
+        List<Map<String, Object>> products = asListOfMaps(data.get("products"));
+        Map<String, Object> foundProduct = products.stream()
+                .filter(p -> ((Number) p.get("id")).longValue() == productId)
+                .findFirst()
+                .orElseThrow();
+        assertThat(((Number) foundProduct.get("currentStock")).intValue()).isEqualTo(30);
+
+        List<Map<String, Object>> deltas = asListOfMaps(data.get("dailyDeltas"));
+        Map<String, Object> receiptDelta = deltas.stream()
+                .filter(d -> ((Number) d.get("productId")).longValue() == productId
+                        && receiptDate.toString().equals(d.get("date")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(((Number) receiptDelta.get("netChange")).intValue()).isEqualTo(50);
+        assertThat(((Number) receiptDelta.get("inQty")).intValue()).isEqualTo(50);
+        assertThat(((Number) receiptDelta.get("outQty")).intValue()).isZero();
+
+        Map<String, Object> issueDelta = deltas.stream()
+                .filter(d -> ((Number) d.get("productId")).longValue() == productId
+                        && issueDate.toString().equals(d.get("date")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(((Number) issueDelta.get("netChange")).intValue()).isEqualTo(-20);
+        assertThat(((Number) issueDelta.get("inQty")).intValue()).isZero();
+        assertThat(((Number) issueDelta.get("outQty")).intValue()).isEqualTo(20);
+    }
+
+    @Test
+    void warehouseReplay_accessibleToStaffAndExposesZeroCostFields() {
+        String adminToken = loginAccessToken("admin", "Admin@123");
+        String staffToken = loginAccessToken("staff", "Staff@123");
+        String suffix = shortId();
+
+        createProduct(adminToken, "RPL-STF-" + suffix, "SP Staff Replay " + suffix, "99000.00", "149000.00", 5);
+
+        ResponseEntity<Map<String, Object>> resp = exchangeJson(
+                "/api/v1/dashboard/warehouse-replay?days=3",
+                HttpMethod.GET,
+                null,
+                staffToken
+        );
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> data = asMap(resp.getBody().get("data"));
+        assertThat(((Number) data.get("days")).intValue()).isEqualTo(7);
+        assertThat((List<?>) data.get("timelineDates")).hasSize(7);
+
+        List<Map<String, Object>> products = asListOfMaps(data.get("products"));
+        assertThat(products).isNotEmpty();
+        for (Map<String, Object> product : products) {
+            assertThat(product).containsKeys("id", "sku", "name", "currentStock", "minStockThreshold");
+            assertThat(product).doesNotContainKeys("importPrice", "sellPrice");
+        }
+    }
+
     private String loginAccessToken(String username, String password) {
         ResponseEntity<Map<String, Object>> loginResp = exchangeJson(
                 "/api/v1/auth/login",
